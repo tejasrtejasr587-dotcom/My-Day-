@@ -1,0 +1,23 @@
+{
+  "servers": [
+    {
+      "id": "google-calendar-local",
+      "name": "Local Calendar MCP",
+      "enabled": false,
+      "transport": "streamable_http",
+      "url": "http://127.0.0.1:8081/mcp",
+      "category": "routine",
+      "description": "Optional external MCP server supplying upcoming calendar blocks."
+    },
+    {
+      "id": "github-activity-local",
+      "name": "GitHub Tasks & PRs MCP",
+      "enabled": false,
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "category": "deep_work",
+      "description": "Optional external MCP server pulling engineering issues and commits."
+    }
+  ]
+}

@@ -12,6 +12,10 @@ data/*.db-shm
 .env.local
 *.key
 
+# Personal agent config overrides & interaction logs (templates tracked in config.templates/)
+config/
+.vibelog/
+
 # Python environments & caches
 .venv/
 venv/

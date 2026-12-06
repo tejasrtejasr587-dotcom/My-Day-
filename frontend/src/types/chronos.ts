@@ -247,3 +247,139 @@ export interface FoodCatalogItem {
     fiber_g: number;
   };
 }
+
+export interface CollectorStatus {
+  id: string;
+  name: string;
+  enabled: boolean;
+  interval_seconds: number;
+  last_sync_utc: string | null;
+  last_status: string;
+  last_ingested_count: number;
+  error_count: number;
+  last_error: string | null;
+  config: Record<string, unknown>;
+}
+
+export interface PrivacyConfig {
+  blocked_apps: string[];
+  redacted_title_keywords: string[];
+  privacy_pause_until: string | null;
+}
+
+export interface AgentNotification {
+  id: number;
+  rule_id: string | null;
+  skill_name: string;
+  title: string;
+  body: string;
+  severity: string;
+  is_read: number;
+  metadata_json: string;
+  created_at: string;
+}
+
+export interface AgentApproval {
+  id: number;
+  rule_id: string | null;
+  skill_name: string;
+  tool_name: string;
+  summary: string;
+  reasoning: string;
+  payload_json: string;
+  status: "pending" | "approved" | "rejected" | "executed";
+  decision_note: string | null;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface AgentAuditEntry {
+  id: number;
+  trigger_id: string;
+  trigger_source: string;
+  skill_name: string;
+  autonomy_level: string;
+  model_provider: string;
+  model_name: string;
+  tool_calls_json: string;
+  decision: string;
+  token_estimate: number;
+  details: string;
+  local_date: string;
+  created_at: string;
+}
+
+export interface InboxResponse {
+  notifications: AgentNotification[];
+  approvals: AgentApproval[];
+  audit_log: AgentAuditEntry[];
+  budget: {
+    runs_today: number;
+    max_daily_agent_runs: number;
+  };
+}
+
+export interface SkillDefinition {
+  name: string;
+  description: string;
+  enabled: boolean;
+  allowed_tools: string[];
+  default_autonomy: "L1_NOTIFY" | "L2_APPROVE" | "L3_AUTO" | string;
+  instructions: string;
+  raw_markdown?: string;
+}
+
+export interface AgentModelConfig {
+  provider: string;
+  model_name: string;
+  base_url: string;
+  api_key: string;
+}
+
+export interface McpServerConfig {
+  id: string;
+  name: string;
+  enabled: boolean;
+  transport: string;
+  url?: string;
+  command?: string;
+  args?: string[];
+  category?: string;
+  description?: string;
+}
+
+export interface RuleTrigger {
+  id: string;
+  name: string;
+  enabled: boolean;
+  condition: Record<string, unknown>;
+  skill: string;
+  autonomy: string;
+  cooldown_minutes: number;
+  description?: string;
+}
+
+export interface RulesConfig {
+  autonomy_defaults: {
+    default_level: string;
+    allow_auto_memory_append?: boolean;
+    allow_auto_quick_log?: boolean;
+  };
+  quiet_hours: {
+    enabled: boolean;
+    start: string;
+    end: string;
+  };
+  max_daily_agent_runs: number;
+  privacy?: PrivacyConfig;
+  triggers: RuleTrigger[];
+}
+
+export interface StudioBrainResponse {
+  user_md: string;
+  memory_md: string;
+  model_config: AgentModelConfig;
+  rules: RulesConfig;
+  mcp_servers: { servers: McpServerConfig[] };
+  skills: SkillDefinition[];
+}

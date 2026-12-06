@@ -1,11 +1,20 @@
 import type {
+  AgentApproval,
+  AgentModelConfig,
+  CollectorStatus,
   CorrelationsResponse,
   DashboardResponse,
   FoodCatalogItem,
+  InboxResponse,
+  McpServerConfig,
   NutritionLog,
+  PrivacyConfig,
   QuickLogResponse,
+  RulesConfig,
   SimulatorRequest,
   SimulatorResponse,
+  SkillDefinition,
+  StudioBrainResponse,
   UserProfile,
   WeightLog,
 } from "../types/chronos";
@@ -96,6 +105,150 @@ export const api = {
   searchFoods(query: string): Promise<FoodCatalogItem[]> {
     return requestJson<FoodCatalogItem[]>(
       `/api/v1/foods/search?q=${encodeURIComponent(query)}&limit=8`
+    );
+  },
+
+  // ---- Phase 3: Collectors, Privacy, Inbox & Agent Studio ----
+
+  getCollectors(): Promise<{ collectors: CollectorStatus[]; privacy: PrivacyConfig }> {
+    return requestJson<{ collectors: CollectorStatus[]; privacy: PrivacyConfig }>(
+      "/api/v1/collectors"
+    );
+  },
+
+  patchCollector(
+    id: string,
+    payload: { enabled?: boolean; interval_seconds?: number }
+  ): Promise<CollectorStatus> {
+    return requestJson<CollectorStatus>(`/api/v1/collectors/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  syncCollector(id: string): Promise<{ status: string; ingested_count: number; note: string }> {
+    return requestJson<{ status: string; ingested_count: number; note: string }>(
+      `/api/v1/collectors/${encodeURIComponent(id)}/sync`,
+      { method: "POST" }
+    );
+  },
+
+  updatePrivacy(privacy: PrivacyConfig): Promise<{ privacy: PrivacyConfig }> {
+    return requestJson<{ privacy: PrivacyConfig }>("/api/v1/privacy", {
+      method: "PUT",
+      body: JSON.stringify(privacy),
+    });
+  },
+
+  getInbox(): Promise<InboxResponse> {
+    return requestJson<InboxResponse>("/api/v1/agent/inbox");
+  },
+
+  markNotificationRead(id: number): Promise<{ id: number; is_read: boolean }> {
+    return requestJson<{ id: number; is_read: boolean }>(
+      `/api/v1/agent/notifications/${id}/read`,
+      { method: "POST" }
+    );
+  },
+
+  resolveApproval(
+    id: number,
+    decision: "approve" | "reject",
+    edited_payload?: Record<string, unknown>,
+    note?: string
+  ): Promise<AgentApproval> {
+    return requestJson<AgentApproval>(`/api/v1/agent/approvals/${id}/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ decision, edited_payload, note }),
+    });
+  },
+
+  chatWithTwin(
+    message: string
+  ): Promise<{ reply: string; tool_calls: string[]; outcomes: unknown[] }> {
+    return requestJson<{ reply: string; tool_calls: string[]; outcomes: unknown[] }>(
+      "/api/v1/agent/chat",
+      {
+        method: "POST",
+        body: JSON.stringify({ message }),
+      }
+    );
+  },
+
+  runSkill(
+    skillName: string,
+    prompt?: string
+  ): Promise<{ status: string; decision: string; output_text: string; tool_calls: string[] }> {
+    return requestJson<{
+      status: string;
+      decision: string;
+      output_text: string;
+      tool_calls: string[];
+    }>(`/api/v1/agent/run-skill/${encodeURIComponent(skillName)}`, {
+      method: "POST",
+      body: JSON.stringify({
+        prompt: prompt || "Execute this playbook concisely using today's live metrics.",
+      }),
+    });
+  },
+
+  evaluateRulesNow(): Promise<{ evaluated: number; fired: unknown[]; skipped_reason?: string }> {
+    return requestJson<{ evaluated: number; fired: unknown[]; skipped_reason?: string }>(
+      "/api/v1/agent/evaluate",
+      { method: "POST" }
+    );
+  },
+
+  getStudioBrain(): Promise<StudioBrainResponse> {
+    return requestJson<StudioBrainResponse>("/api/v1/studio/brain");
+  },
+
+  saveUserMd(content: string): Promise<{ user_md: string }> {
+    return requestJson<{ user_md: string }>("/api/v1/studio/user-md", {
+      method: "PUT",
+      body: JSON.stringify({ content }),
+    });
+  },
+
+  saveMemoryMd(content: string): Promise<{ memory_md: string }> {
+    return requestJson<{ memory_md: string }>("/api/v1/studio/memory-md", {
+      method: "PUT",
+      body: JSON.stringify({ content }),
+    });
+  },
+
+  saveModelConfig(patch: Partial<AgentModelConfig>): Promise<AgentModelConfig> {
+    return requestJson<AgentModelConfig>("/api/v1/studio/model", {
+      method: "PUT",
+      body: JSON.stringify(patch),
+    });
+  },
+
+  saveRules(rules: RulesConfig): Promise<{ rules: RulesConfig }> {
+    return requestJson<{ rules: RulesConfig }>("/api/v1/studio/rules", {
+      method: "PUT",
+      body: JSON.stringify({ rules }),
+    });
+  },
+
+  saveMcpServers(servers: McpServerConfig[]): Promise<{ servers: McpServerConfig[] }> {
+    return requestJson<{ servers: McpServerConfig[] }>("/api/v1/studio/mcp-servers", {
+      method: "PUT",
+      body: JSON.stringify({ servers }),
+    });
+  },
+
+  saveSkill(skill: SkillDefinition): Promise<SkillDefinition> {
+    return requestJson<SkillDefinition>("/api/v1/studio/skills", {
+      method: "POST",
+      body: JSON.stringify(skill),
+    });
+  },
+
+  deleteSkill(name: string): Promise<{ deleted: boolean }> {
+    return requestJson<{ deleted: boolean }>(
+      `/api/v1/studio/skills/${encodeURIComponent(name)}`,
+      { method: "DELETE" }
     );
   },
 };

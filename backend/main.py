@@ -1,4 +1,4 @@
-"""FastAPI application entrypoint for My-Day (v0.1)."""
+"""FastAPI application entrypoint for My-Day (v0.1 + Phase 3 Agentic OS)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,13 @@ from typing import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.agent.config_loader import ConfigLoader
+from backend.agent.gatekeeper import AutonomyGatekeeper
+from backend.agent.runtime import AgentRuntime
+from backend.agent.scheduler import AgentScheduler
+from backend.api.agent_routes import agent_router
 from backend.api.routes import router
+from backend.collectors.registry import CollectorRegistry
 from backend.config import settings
 from backend.db.database import DatabaseManager
 from backend.db.repository import ChronosRepository
@@ -19,21 +25,41 @@ from backend.engines.nutrition_matcher import NutritionDatabase
 from backend.telemetry.activitywatch_poller import ActivityWatchPoller
 
 
-async def _poller_loop(app: FastAPI, stop_event: asyncio.Event) -> None:
+async def _background_loops(app: FastAPI, stop_event: asyncio.Event) -> None:
     poll_sec = max(15, int(settings.activitywatch_poll_seconds))
+    agent_interval = max(60, int(settings.agent_eval_interval_seconds))
+    last_agent_eval = 0.0
+
     while not stop_event.is_set():
         try:
-            async with app.state.repo.db.get_async_lock():
-                await app.state.poller.sync_once(generate_sim_if_offline=True)
+            await app.state.collector_registry.sync_due_collectors(force=False)
+            aw_status = app.state.collector_registry.get_status("activitywatch")
+            if aw_status is not None:
+                app.state.poller.mode = "live" if aw_status.last_status == "live" else "simulator"
+                app.state.poller.last_sync_utc = aw_status.last_sync_utc
+                app.state.poller.last_ingested_count = aw_status.last_ingested_count
         except Exception:
             pass
+
+        loop_time = asyncio.get_running_loop().time()
+        if loop_time - last_agent_eval >= agent_interval:
+            last_agent_eval = loop_time
+            try:
+                await app.state.agent_scheduler.evaluate_all()
+            except Exception:
+                pass
+
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=poll_sec)
         except asyncio.TimeoutError:
             continue
 
 
-def create_app(db_path: Path | None = None, enable_poller: bool = True) -> FastAPI:
+def create_app(
+    db_path: Path | None = None,
+    enable_poller: bool = True,
+    config_dir: Path | None = None,
+) -> FastAPI:
     """Create configured FastAPI application."""
 
     @asynccontextmanager
@@ -47,14 +73,25 @@ def create_app(db_path: Path | None = None, enable_poller: bool = True) -> FastA
         repo = ChronosRepository(db_mgr, food_db, met_compendium)
         poller = ActivityWatchPoller(repo, base_url=settings.activitywatch_url)
 
+        cfg_loader = ConfigLoader(config_dir=config_dir or settings.config_dir)
+        collector_registry = CollectorRegistry(repo, cfg_loader)
+        gatekeeper = AutonomyGatekeeper(repo, cfg_loader)
+        runtime = AgentRuntime(repo, cfg_loader, gatekeeper)
+        scheduler = AgentScheduler(repo, cfg_loader, gatekeeper, runtime)
+
         app.state.db = db_mgr
         app.state.repo = repo
         app.state.poller = poller
+        app.state.config_loader = cfg_loader
+        app.state.collector_registry = collector_registry
+        app.state.gatekeeper = gatekeeper
+        app.state.agent_runtime = runtime
+        app.state.agent_scheduler = scheduler
 
         stop_event = asyncio.Event()
         poller_task: asyncio.Task[None] | None = None
         if enable_poller:
-            poller_task = asyncio.create_task(_poller_loop(app, stop_event))
+            poller_task = asyncio.create_task(_background_loops(app, stop_event))
 
         try:
             yield
@@ -69,8 +106,8 @@ def create_app(db_path: Path | None = None, enable_poller: bool = True) -> FastA
 
     app = FastAPI(
         title="My-Day API",
-        description="Local-first Personal Behavioral Twin & Life OS (Chronos OS v0.1)",
-        version="0.1.0",
+        description="Local-first Personal Behavioral Twin & Agentic Life OS",
+        version="0.2.0",
         lifespan=lifespan,
     )
 
@@ -88,6 +125,7 @@ def create_app(db_path: Path | None = None, enable_poller: bool = True) -> FastA
     )
 
     app.include_router(router)
+    app.include_router(agent_router)
     return app
 
 

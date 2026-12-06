@@ -680,7 +680,32 @@ class ChronosRepository:
             row = conn.execute("SELECT * FROM energy_burn_logs WHERE date = ?", (day_str,)).fetchone()
         return EnergyBurnLog(**dict(row))
 
-    def get_energy_for_date(self, local_day: date) -> EnergyBurnLog:
+    def get_energy_for_date(self, local_day: date, read_only: bool = False) -> EnergyBurnLog:
+        if read_only:
+            day_str = local_day.isoformat()
+            with self.db.connection(readonly=True) as conn:
+                row = conn.execute("SELECT * FROM energy_burn_logs WHERE date = ?", (day_str,)).fetchone()
+            if row is not None:
+                return EnergyBurnLog(**dict(row))
+            profile = self.get_profile()
+            weight_kg = self._resolve_weight_for_date(day_str, profile)
+            meals = self.get_nutrition_logs_for_date(local_day)
+            intake_kcal = sum(m.total_kcal for m in meals)
+            protein_g = sum(m.protein_g for m in meals)
+            carbs_g = sum(m.carbs_g for m in meals)
+            fat_g = sum(m.fat_g for m in meals)
+            return resolve_daily_energy_burn(
+                date_str=day_str,
+                profile=profile,
+                weight_for_day_kg=weight_kg,
+                intake_kcal=intake_kcal,
+                protein_g=protein_g,
+                carbs_g=carbs_g,
+                fat_g=fat_g,
+                workouts=[],
+                steps_count=0,
+                compendium=self.met,
+            )
         return self.recompute_energy_for_date(local_day)
 
     # ---------- 5-Second Quick-Log Ingestion ----------
@@ -1052,7 +1077,7 @@ class ChronosRepository:
 
     # ---------- Behavioral Rows for Correlation & Trajectory ----------
 
-    def get_daily_behavior_rows(self, window_days: int = 30) -> list[DailyBehaviorRow]:
+    def get_daily_behavior_rows(self, window_days: int = 30, read_only: bool = False) -> list[DailyBehaviorRow]:
         profile = self.get_profile()
         tz = get_zone(profile.timezone)
         today_local = datetime.now(tz).date()
@@ -1105,7 +1130,7 @@ class ChronosRepository:
             meals = self.get_nutrition_logs_for_date(cur_day)
             intake_kcal = sum(m.total_kcal for m in meals)
             protein_g = sum(m.protein_g for m in meals)
-            energy = self.get_energy_for_date(cur_day)
+            energy = self.get_energy_for_date(cur_day, read_only=read_only)
 
             focus_target_min = max(60.0, profile.target_daily_deep_work_hrs * 60.0)
             adherence = min(100.0, round((dw_min / focus_target_min) * 70.0 + (30.0 if workout_min > 0 else 15.0), 1))

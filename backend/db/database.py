@@ -108,6 +108,70 @@ CREATE TABLE IF NOT EXISTS goals (
     required_velocity REAL NOT NULL DEFAULT 0.0,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS collector_state (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    interval_seconds INTEGER NOT NULL DEFAULT 60,
+    last_sync_utc TEXT,
+    last_status TEXT NOT NULL DEFAULT 'idle',
+    last_ingested_count INTEGER NOT NULL DEFAULT 0,
+    error_count INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    config_json TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS agent_notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    rule_id TEXT,
+    skill_name TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    severity TEXT NOT NULL DEFAULT 'info',
+    is_read INTEGER NOT NULL DEFAULT 0,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_notif_created
+    ON agent_notifications (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS agent_approvals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    rule_id TEXT,
+    skill_name TEXT NOT NULL,
+    tool_name TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    reasoning TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    decision_note TEXT,
+    created_at TEXT NOT NULL,
+    resolved_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_approvals_status
+    ON agent_approvals (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS agent_audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trigger_id TEXT NOT NULL,
+    trigger_source TEXT NOT NULL,
+    skill_name TEXT NOT NULL,
+    autonomy_level TEXT NOT NULL,
+    model_provider TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    tool_calls_json TEXT NOT NULL DEFAULT '[]',
+    decision TEXT NOT NULL,
+    token_estimate INTEGER NOT NULL DEFAULT 0,
+    details TEXT NOT NULL DEFAULT '',
+    local_date TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_audit_date_rule
+    ON agent_audit_log (local_date, trigger_id, created_at DESC);
 """
 
 
@@ -134,6 +198,7 @@ class DatabaseManager:
             try:
                 conn.execute("PRAGMA busy_timeout=5000;")
                 conn.execute("PRAGMA foreign_keys=ON;")
+                conn.execute("PRAGMA query_only=ON;")
                 yield conn
             finally:
                 conn.close()

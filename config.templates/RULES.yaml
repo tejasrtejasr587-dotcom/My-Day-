@@ -1,0 +1,87 @@
+autonomy_defaults:
+  default_level: L1_NOTIFY
+  allow_auto_memory_append: false
+  allow_auto_quick_log: false
+
+quiet_hours:
+  enabled: true
+  start: "23:30"
+  end: "06:30"
+
+max_daily_agent_runs: 12
+
+privacy:
+  blocked_apps:
+    - "1password.exe"
+    - "bitwarden.exe"
+    - "keepass.exe"
+    - "incognito"
+  redacted_title_keywords:
+    - "password"
+    - "bank"
+    - "otp"
+    - "private browsing"
+    - "secret"
+  privacy_pause_until: null
+
+triggers:
+  - id: morning_briefing_cron
+    name: Morning Daylight Briefing
+    enabled: true
+    condition:
+      type: time_window
+      start_hhmm: "07:00"
+      end_hhmm: "10:30"
+      once_per_day: true
+    skill: morning-briefing
+    autonomy: L1_NOTIFY
+    cooldown_minutes: 720
+    description: Deliver a grounded morning daylight brief and trajectory focus check once per morning.
+
+  - id: distraction_spike_guard
+    name: Distraction Spike Shield
+    enabled: true
+    condition:
+      type: distraction_minutes_recent
+      window_minutes: 60
+      threshold_minutes: 30
+    skill: distraction-shield
+    autonomy: L2_APPROVE
+    cooldown_minutes: 90
+    description: Trigger when recent 60-minute distraction exceeds threshold; propose a focus reset block.
+
+  - id: protein_deficit_nudge
+    name: Afternoon Protein Check
+    enabled: true
+    condition:
+      type: protein_pct_below_after_hour
+      after_hour_local: 16
+      min_protein_pct: 55
+    skill: nutrition-balance-coach
+    autonomy: L1_NOTIFY
+    cooldown_minutes: 240
+    description: Nudge gently after 16:00 local time if daily protein is below 55% of target.
+
+  - id: sleep_drift_alert
+    name: Late-Night Screen & Wake Drift Guard
+    enabled: true
+    condition:
+      type: wake_drift_minutes_gte
+      threshold_minutes: 35
+    skill: trajectory-simulator
+    autonomy: L2_APPROVE
+    cooldown_minutes: 720
+    description: Flag when morning wake drift >= 35 min and propose evening screen wind-down adjustment.
+
+  - id: night_audit_cron
+    name: Evening Behavioral & Energy Audit
+    enabled: true
+    condition:
+      type: time_window
+      start_hhmm: "21:30"
+      end_hhmm: "23:15"
+      once_per_day: true
+    skill: morning-briefing
+    autonomy: L1_NOTIFY
+    cooldown_minutes: 720
+    description: Summarize completed day energy balance, deep work ratio, and tomorrow's leverage point.

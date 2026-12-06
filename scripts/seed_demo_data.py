@@ -13,6 +13,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from backend.agent.config_loader import ConfigLoader
+from backend.collectors.registry import CollectorRegistry
 from backend.config import settings
 from backend.db.database import DatabaseManager
 from backend.db.repository import ChronosRepository, make_dedup_key
@@ -283,6 +285,57 @@ def seed_database(db_path: Path | None = None, reset: bool = True) -> dict[str, 
                 deadline_date=(today_local + timedelta(days=30)).isoformat(),
             )
         )
+
+    # Bootstrap ./config/ templates & collector registry + sample Inbox state
+    cfg_loader = ConfigLoader()
+    CollectorRegistry(db_mgr_or_repo := repo, cfg_loader)
+    now_iso = format_utc_iso(datetime.now(timezone.utc))
+    with db.connection() as conn:
+        if conn.execute("SELECT COUNT(*) FROM agent_notifications").fetchone()[0] == 0:
+            conn.execute(
+                """
+                INSERT INTO agent_notifications (rule_id, skill_name, title, body, severity, is_read, metadata_json, created_at)
+                VALUES (?, ?, ?, ?, 'info', 0, '{}', ?)
+                """,
+                (
+                    "morning_briefing_cron",
+                    "morning-briefing",
+                    "Morning Daylight Brief · Adaptive TDEE Calibrated",
+                    "Your 14-day calorie and EWMA trend history calibrated Adaptive TDEE (~2,648 kcal/day). Stay near 135g protein and protect your afternoon deep-work block.",
+                    now_iso,
+                ),
+            )
+        if conn.execute("SELECT COUNT(*) FROM agent_approvals").fetchone()[0] == 0:
+            conn.execute(
+                """
+                INSERT INTO agent_approvals (rule_id, skill_name, tool_name, summary, reasoning, payload_json, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
+                """,
+                (
+                    "sleep_drift_alert",
+                    "trajectory-simulator",
+                    "propose_schedule_adjustment",
+                    "Schedule 30m Screen Wind-Down @ 22:45",
+                    "14-day correlation shows post-11 PM phone exposure strongly predicts morning wake drift (r=0.97). Trimming 45m preserves next-day focus.",
+                    json.dumps({"title": "Evening Screen Wind-Down", "duration_min": 30, "category": "routine"}),
+                    now_iso,
+                ),
+            )
+        if conn.execute("SELECT COUNT(*) FROM agent_audit_log").fetchone()[0] == 0:
+            conn.execute(
+                """
+                INSERT INTO agent_audit_log (trigger_id, trigger_source, skill_name, autonomy_level, model_provider, model_name, tool_calls_json, decision, token_estimate, details, local_date, created_at)
+                VALUES (?, 'scheduler', ?, 'L1_NOTIFY', 'deterministic_fallback', 'offline-rule-engine', ?, 'notified', 0, ?, ?, ?)
+                """,
+                (
+                    "morning_briefing_cron",
+                    "morning-briefing",
+                    json.dumps(["get_today_summary", "get_energy_balance", "create_nudge"]),
+                    "Morning daylight briefing delivered into Inbox.",
+                    today_local.isoformat(),
+                    now_iso,
+                ),
+            )
 
     ev_cnt, day_cnt = repo.get_db_counts()
     return {"events": ev_cnt, "days_with_nutrition": day_cnt}

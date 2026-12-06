@@ -66,7 +66,7 @@ Everything works 100% offline with zero `.env` changes using the deterministic r
 
 ---
 
-## Android Mobile Companion Endpoint
+## Android Mobile Companion & Read-Only MCP Server
 
 Send batched `UsageStatsManager` and `Health Connect` payloads to:
 
@@ -75,4 +75,20 @@ POST http://127.0.0.1:8000/api/v1/ingest/mobile
 Content-Type: application/json
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the full schema, flaw audit, and API contract.
+Expose your local **My-Day** twin safely (read-only) to Claude Desktop, Cursor, or VS Code via **FastMCP**:
+
+```powershell
+# STDIO transport
+.\.venv\Scripts\python.exe -m backend.mcp_server --transport stdio
+
+# Streamable HTTP transport (port 8001)
+.\.venv\Scripts\python.exe -m backend.mcp_server --transport streamable-http --port 8001
+```
+
+---
+
+## Agent Studio & File-First Config (`./config/`)
+
+Starter templates are tracked in `./config.templates/`. On first boot, **My-Day** copies missing files into git-ignored `./config/` (`USER.md`, `MEMORY.md`, `RULES.yaml`, `mcp_servers.json`, `skills/*.md`). You can edit them directly on disk or visually inside the **Agent Studio** tab.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) for the full design and security audit.

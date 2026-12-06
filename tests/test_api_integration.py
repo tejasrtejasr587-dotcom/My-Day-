@@ -10,7 +10,7 @@ from backend.main import create_app
 
 
 def test_full_api_lifecycle(tmp_path: Path) -> None:
-    app = create_app(db_path=tmp_path / "api_test.db", enable_poller=False)
+    app = create_app(db_path=tmp_path / "api_test.db", enable_poller=False, config_dir=tmp_path / "config")
     with TestClient(app) as client:
         h = client.get("/api/v1/health")
         assert h.status_code == 200
@@ -60,3 +60,23 @@ def test_full_api_lifecycle(tmp_path: Path) -> None:
         fs = client.get("/api/v1/foods/search?q=dosa")
         assert fs.status_code == 200
         assert len(fs.json()) >= 1
+
+        # Phase 3: Collectors, Brain Studio, Manual Skill Run & L2 Approval Queue
+        cols = client.get("/api/v1/collectors")
+        assert cols.status_code == 200
+        assert len(cols.json()["collectors"]) == 4
+
+        brain = client.get("/api/v1/studio/brain")
+        assert brain.status_code == 200
+        assert len(brain.json()["skills"]) >= 4
+
+        skill_run = client.post("/api/v1/agent/run-skill/distraction-shield", json={"autonomy_override": "L2_APPROVE"})
+        assert skill_run.status_code == 200
+        assert skill_run.json()["decision"] == "pending_approval"
+
+        inbox = client.get("/api/v1/agent/inbox").json()
+        assert len(inbox["approvals"]) >= 1
+        pending_id = inbox["approvals"][0]["id"]
+        res_app = client.post(f"/api/v1/agent/approvals/{pending_id}/resolve", json={"decision": "approve"})
+        assert res_app.status_code == 200
+        assert res_app.json()["status"] == "executed"

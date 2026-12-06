@@ -1,37 +1,65 @@
 import { useCallback, useEffect, useState } from "react";
-import { Calendar, Compass, RefreshCw, Settings, Sparkles } from "lucide-react";
+import {
+  Calendar,
+  Compass,
+  Inbox,
+  RefreshCw,
+  Settings,
+  Sliders,
+  Sparkles,
+} from "lucide-react";
 import { api } from "./api/client";
+import { AgentStudioView } from "./components/AgentStudioView";
 import { DaylightHudStrip } from "./components/DaylightHud";
 import { EnergyBalancePanel } from "./components/EnergyBalancePanel";
+import { InboxBriefingView } from "./components/InboxBriefingView";
 import { ProfileSettingsModal } from "./components/ProfileSettingsModal";
 import { QuickLogBar } from "./components/QuickLogBar";
 import { SimulatorView } from "./components/SimulatorView";
 import { UnifiedTimeline } from "./components/UnifiedTimeline";
 import type { DashboardResponse } from "./types/chronos";
 
+type MainTab = "today" | "simulator" | "inbox" | "studio";
+
 export function App() {
   const [selectedDate, setSelectedDate] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"today" | "simulator">("today");
+  const [activeTab, setActiveTab] = useState<MainTab>("today");
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [pendingCount, setPendingCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadDashboard = useCallback(async (dateOverride?: string) => {
+  const loadInboxBadge = useCallback(async () => {
     try {
-      setError(null);
-      const data = await api.getDashboard(dateOverride || undefined);
-      setDashboard(data);
-      if (!dateOverride) {
-        setSelectedDate(data.date);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reach My-Day backend API");
-    } finally {
-      setLoading(false);
+      const inbox = await api.getInbox();
+      const pending = inbox.approvals.filter((a) => a.status === "pending").length;
+      const unread = inbox.notifications.filter((n) => !n.is_read).length;
+      setPendingCount(pending + unread);
+    } catch {
+      // ignore if inbox not yet initialized
     }
   }, []);
+
+  const loadDashboard = useCallback(
+    async (dateOverride?: string) => {
+      try {
+        setError(null);
+        const data = await api.getDashboard(dateOverride || undefined);
+        setDashboard(data);
+        if (!dateOverride) {
+          setSelectedDate(data.date);
+        }
+        await loadInboxBadge();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to reach My-Day backend API");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loadInboxBadge]
+  );
 
   useEffect(() => {
     loadDashboard(selectedDate || undefined);
@@ -60,12 +88,12 @@ export function App() {
               <div className="flex items-center gap-2">
                 <h1 className="text-sm font-semibold tracking-tight text-[#1D1D1F]">My-Day</h1>
                 <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-white border border-black/10 text-[#6E6E73]">
-                  v0.1 Twin
+                  Agentic OS
                 </span>
               </div>
             </div>
 
-            <nav className="hidden sm:flex items-center gap-1 ml-4 bg-[#E8E8ED]/80 p-1 rounded-xl">
+            <nav className="hidden md:flex items-center gap-1 ml-3 bg-[#E8E8ED]/80 p-1 rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveTab("today")}
@@ -89,6 +117,35 @@ export function App() {
                 <Compass className="h-3.5 w-3.5" />
                 Correlations & Future
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("inbox")}
+                className={`text-xs font-medium px-3 py-1 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5 ${
+                  activeTab === "inbox"
+                    ? "bg-white text-[#1D1D1F] shadow-xs"
+                    : "text-[#6E6E73] hover:text-[#1D1D1F]"
+                }`}
+              >
+                <Inbox className="h-3.5 w-3.5" />
+                Inbox & Briefing
+                {pendingCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-[#0071E3] text-white text-[10px] tabular-nums">
+                    {pendingCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("studio")}
+                className={`text-xs font-medium px-3 py-1 rounded-lg transition cursor-pointer inline-flex items-center gap-1 ${
+                  activeTab === "studio"
+                    ? "bg-white text-[#1D1D1F] shadow-xs"
+                    : "text-[#6E6E73] hover:text-[#1D1D1F]"
+                }`}
+              >
+                <Sliders className="h-3.5 w-3.5" />
+                Agent Studio
+              </button>
             </nav>
           </div>
 
@@ -110,10 +167,10 @@ export function App() {
               onClick={handleSyncTelemetry}
               disabled={syncing}
               className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#FBFBFD] border border-black/[0.08] px-3 py-1.5 text-xs font-medium text-[#1D1D1F] cursor-pointer"
-              title="Poll ActivityWatch (localhost:5600) or generate Windows simulator tick"
+              title="Sync ActivityWatch / Windows telemetry"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
-              <span className="hidden md:inline">
+              <span className="hidden lg:inline">
                 {dashboard?.telemetry_status.mode === "live" ? "AW Live" : "AW Sim"}
               </span>
             </button>
@@ -132,25 +189,24 @@ export function App() {
         </div>
 
         {/* Mobile Tab Switcher */}
-        <div className="sm:hidden flex gap-2 px-4 pb-2.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab("today")}
-            className={`flex-1 text-xs font-medium py-1.5 rounded-lg ${
-              activeTab === "today" ? "bg-[#1D1D1F] text-white" : "bg-white text-[#6E6E73]"
-            }`}
-          >
-            Today & Energy
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("simulator")}
-            className={`flex-1 text-xs font-medium py-1.5 rounded-lg ${
-              activeTab === "simulator" ? "bg-[#1D1D1F] text-white" : "bg-white text-[#6E6E73]"
-            }`}
-          >
-            Correlations & Future
-          </button>
+        <div className="md:hidden grid grid-cols-4 gap-1.5 px-4 pb-2.5">
+          {[
+            { id: "today", label: "Today" },
+            { id: "simulator", label: "Future" },
+            { id: "inbox", label: `Inbox${pendingCount > 0 ? ` (${pendingCount})` : ""}` },
+            { id: "studio", label: "Studio" },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id as MainTab)}
+              className={`text-xs font-medium py-1.5 rounded-lg ${
+                activeTab === t.id ? "bg-[#1D1D1F] text-white" : "bg-white text-[#6E6E73]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
       </header>
 
@@ -167,10 +223,14 @@ export function App() {
           </div>
         ) : dashboard ? (
           <>
-            <DaylightHudStrip hud={dashboard.hud} brief={dashboard.brief} />
-            <QuickLogBar onLogged={() => loadDashboard(selectedDate || undefined)} />
+            {(activeTab === "today" || activeTab === "simulator") && (
+              <>
+                <DaylightHudStrip hud={dashboard.hud} brief={dashboard.brief} />
+                <QuickLogBar onLogged={() => loadDashboard(selectedDate || undefined)} />
+              </>
+            )}
 
-            {activeTab === "today" ? (
+            {activeTab === "today" && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <div className="lg:col-span-7 space-y-4">
                   <UnifiedTimeline
@@ -179,7 +239,6 @@ export function App() {
                     onUpdated={() => loadDashboard(selectedDate || undefined)}
                   />
 
-                  {/* Daily Clinical Brief Bullets */}
                   <div className="rounded-2xl bg-white border border-black/[0.06] shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5">
                     <h3 className="text-sm font-semibold text-[#1D1D1F] flex items-center gap-2 mb-2">
                       <Sparkles className="h-4 w-4 text-[#0071E3]" />
@@ -207,8 +266,19 @@ export function App() {
                   />
                 </div>
               </div>
-            ) : (
-              <SimulatorView />
+            )}
+
+            {activeTab === "simulator" && <SimulatorView />}
+
+            {activeTab === "inbox" && (
+              <InboxBriefingView
+                brief={dashboard.brief}
+                onActionExecuted={() => loadDashboard(selectedDate || undefined)}
+              />
+            )}
+
+            {activeTab === "studio" && (
+              <AgentStudioView onInboxChanged={() => loadDashboard(selectedDate || undefined)} />
             )}
           </>
         ) : null}

@@ -177,6 +177,12 @@ async def ingest_mobile(request: Request, payload: MobileIngestRequest) -> Mobil
 async def sync_telemetry(
     request: Request, generate_sim_if_offline: bool = True
 ) -> dict[str, Any]:
+    registry = getattr(request.app.state, "collector_registry", None)
+    if registry is not None:
+        if not generate_sim_if_offline:
+            registry.update_collector("activitywatch", config={"enable_simulator_fallback": False})
+        res = await registry.sync_collector("activitywatch")
+        return {"mode": res.status, "ingested": res.ingested_count, "note": res.note}
     repo = _get_repo(request)
     poller = _get_poller(request)
     async with repo.db.get_async_lock():
