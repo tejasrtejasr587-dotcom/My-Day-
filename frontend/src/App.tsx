@@ -1,294 +1,308 @@
-import { useCallback, useEffect, useState } from "react";
-import {
-  Calendar,
-  Compass,
-  Inbox,
-  RefreshCw,
-  Settings,
-  Sliders,
-  Sparkles,
-} from "lucide-react";
-import { api } from "./api/client";
-import { AgentStudioView } from "./components/AgentStudioView";
-import { DaylightHudStrip } from "./components/DaylightHud";
-import { EnergyBalancePanel } from "./components/EnergyBalancePanel";
-import { InboxBriefingView } from "./components/InboxBriefingView";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
+import { api, setApiMode, type ApiMode } from "./api/client";
+import { CommandSpotlight } from "./ai/CommandSpotlight";
 import { ProfileSettingsModal } from "./components/ProfileSettingsModal";
-import { QuickLogBar } from "./components/QuickLogBar";
-import { SimulatorView } from "./components/SimulatorView";
-import { UnifiedTimeline } from "./components/UnifiedTimeline";
-import type { DashboardResponse } from "./types/chronos";
+import { OSDock, OS_APPS, type OSAppId } from "./os/OSDock";
+import { TopBar } from "./os/TopBar";
+import { TimelineApp } from "./os/apps/TimelineApp";
+import { TodayApp } from "./os/apps/TodayApp";
 
-type MainTab = "today" | "simulator" | "inbox" | "studio";
+/** Recharts / studio views load on first visit so the Today shell stays small. */
+const FuelApp = lazy(() => import("./os/apps/FuelApp").then((m) => ({ default: m.FuelApp })));
+const FutureMirrorApp = lazy(() =>
+  import("./os/apps/FutureMirrorApp").then((m) => ({ default: m.FutureMirrorApp }))
+);
+const StudioApp = lazy(() => import("./os/apps/StudioApp").then((m) => ({ default: m.StudioApp })));
+import { ZenFocus } from "./os/apps/ZenFocus";
+import { useCircadianTheme } from "./os/useCircadianTheme";
+import { useMode } from "./os/useMode";
+import type {
+  CategoryType,
+  CollectorStatus,
+  DashboardResponse,
+  InboxResponse,
+  MetricCitation,
+  PrivacyConfig,
+  SimulatorRequest,
+} from "./types/chronos";
+
+interface CollectorPayload {
+  collectors: CollectorStatus[];
+  privacy: PrivacyConfig;
+}
+
+function AppFallback() {
+  return (
+    <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="os-card h-[220px] animate-pulse bg-white/70" />
+      ))}
+    </div>
+  );
+}
 
 export function App() {
-  const [selectedDate, setSelectedDate] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<MainTab>("today");
-  const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
-  const [pendingCount, setPendingCount] = useState<number>(0);
+  const { mode: detectedMode, checking } = useMode();
+  const [modeOverride, setModeOverride] = useState<ApiMode | null>(null);
+  const mode: ApiMode = modeOverride ?? detectedMode;
+
+  const { period, periodLabel, themeMode, setThemeMode } = useCircadianTheme();
+
+  const [activeApp, setActiveApp] = useState<OSAppId>("today");
+  const [dash, setDash] = useState<DashboardResponse | null>(null);
+  const [inbox, setInbox] = useState<InboxResponse | null>(null);
+  const [collectors, setCollectors] = useState<CollectorPayload | null>(null);
   const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadInboxBadge = useCallback(async () => {
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [focusCategory, setFocusCategory] = useState<CategoryType | null>(null);
+  const [futureSeed, setFutureSeed] = useState<SimulatorRequest | null>(null);
+  const [zen, setZen] = useState<{ open: boolean; minutes: number }>({ open: false, minutes: 45 });
+
+  /** Stale-while-revalidate: never unmount the previous dashboard while refetching. */
+  const load = useCallback(async () => {
+    setRefreshing(true);
     try {
-      const inbox = await api.getInbox();
-      const pending = inbox.approvals.filter((a) => a.status === "pending").length;
-      const unread = inbox.notifications.filter((n) => !n.is_read).length;
-      setPendingCount(pending + unread);
-    } catch {
-      // ignore if inbox not yet initialized
+      const [nextDash, nextInbox, nextCollectors] = await Promise.all([
+        api.getDashboard(),
+        api.getInbox(),
+        api.getCollectors(),
+      ]);
+      setDash(nextDash);
+      setInbox(nextInbox);
+      setCollectors(nextCollectors);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to reach the My-Day backend API.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
-  const loadDashboard = useCallback(
-    async (dateOverride?: string) => {
-      try {
-        setError(null);
-        const data = await api.getDashboard(dateOverride || undefined);
-        setDashboard(data);
-        if (!dateOverride) {
-          setSelectedDate(data.date);
-        }
-        await loadInboxBadge();
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to reach My-Day backend API");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [loadInboxBadge]
-  );
+  useEffect(() => {
+    if (checking) return;
+    void load();
+  }, [checking, load]);
 
   useEffect(() => {
-    loadDashboard(selectedDate || undefined);
-  }, [selectedDate, loadDashboard]);
+    const id = window.setInterval(() => void load(), 120_000);
+    return () => window.clearInterval(id);
+  }, [load]);
 
-  const handleSyncTelemetry = async () => {
-    setSyncing(true);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSpotlightOpen((v) => !v);
+      }
+      if (e.key === "Escape") setSpotlightOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const pending = useMemo(
+    () => (inbox?.approvals ?? []).filter((a) => a.status === "pending"),
+    [inbox]
+  );
+
+  const paused = useMemo(() => {
+    const until = collectors?.privacy.privacy_pause_until;
+    return Boolean(until) && new Date(until as string).getTime() > Date.now();
+  }, [collectors]);
+
+  const health = useMemo(() => {
+    const list = collectors?.collectors ?? [];
+    const laptop = list.find((c) => c.id === "activitywatch");
+    const android = list.find((c) => c.id === "android_companion");
+    return {
+      laptop: Boolean(laptop?.enabled) && laptop?.last_status !== "error",
+      android: (android?.last_ingested_count ?? 0) > 0 && Boolean(android?.enabled),
+    };
+  }, [collectors]);
+
+  const togglePause = async () => {
+    if (!collectors) return;
+    const next: PrivacyConfig = {
+      ...collectors.privacy,
+      privacy_pause_until: paused ? null : new Date(Date.now() + 30 * 60_000).toISOString(),
+    };
     try {
-      await api.syncTelemetry();
-      await loadDashboard(selectedDate || undefined);
-    } finally {
-      setSyncing(false);
+      await api.updatePrivacy(next);
+      setCollectors({ ...collectors, privacy: next });
+    } catch {
+      setError("Could not update the privacy pause state.");
     }
   };
 
+  const resolveApproval = async (id: number, decision: "approve" | "reject") => {
+    try {
+      await api.resolveApproval(id, decision);
+      await load();
+    } catch {
+      setError("Could not resolve that proposal.");
+    }
+  };
+
+  const handleCite = (citation: MetricCitation) => {
+    if (citation.target.kind === "timeline" && citation.target.category) {
+      setFocusCategory(citation.target.category);
+      setActiveApp("timeline");
+      return;
+    }
+    if (citation.target.app) setActiveApp(citation.target.app);
+  };
+
+  const openFuture = (req: SimulatorRequest) => {
+    setFutureSeed(req);
+    setActiveApp("future");
+  };
+
+  const selectApp = (id: OSAppId) => {
+    if (id === "zen") {
+      setZen({ open: true, minutes: 45 });
+      return;
+    }
+    setActiveApp(id);
+  };
+
+  const switchToSandbox = () => {
+    setApiMode("sandbox");
+    setModeOverride("sandbox");
+    setError(null);
+    setLoading(true);
+    void load();
+  };
+
+  const workspace = OS_APPS.find((a) => a.id === activeApp)?.label ?? "Today";
+
   return (
-    <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F]">
-      {/* Clean Editorial Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#F5F5F7]/90 backdrop-blur-md border-b border-black/[0.06]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-xl bg-[#1D1D1F] text-white flex items-center justify-center font-semibold text-sm tracking-tight">
-              M
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-semibold tracking-tight text-[#1D1D1F]">My-Day</h1>
-                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-white border border-black/10 text-[#6E6E73]">
-                  Agentic OS
-                </span>
-              </div>
-            </div>
+    <div className="min-h-screen" style={{ background: "var(--canvas)" }}>
+      <TopBar
+        dashboard={dash}
+        mode={mode}
+        period={period}
+        periodLabel={periodLabel}
+        themeMode={themeMode}
+        onThemeMode={setThemeMode}
+        workspace={workspace}
+        onOpenSpotlight={() => setSpotlightOpen(true)}
+        pending={pending}
+        onResolve={(id, decision) => void resolveApproval(id, decision)}
+        paused={paused}
+        onTogglePause={() => void togglePause()}
+        health={health}
+        onOpenProfile={() => setSettingsOpen(true)}
+      />
 
-            <nav className="hidden md:flex items-center gap-1 ml-3 bg-[#E8E8ED]/80 p-1 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setActiveTab("today")}
-                className={`text-xs font-medium px-3 py-1 rounded-lg transition cursor-pointer ${
-                  activeTab === "today"
-                    ? "bg-white text-[#1D1D1F] shadow-xs"
-                    : "text-[#6E6E73] hover:text-[#1D1D1F]"
-                }`}
-              >
-                Today & Energy
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("simulator")}
-                className={`text-xs font-medium px-3 py-1 rounded-lg transition cursor-pointer inline-flex items-center gap-1 ${
-                  activeTab === "simulator"
-                    ? "bg-white text-[#1D1D1F] shadow-xs"
-                    : "text-[#6E6E73] hover:text-[#1D1D1F]"
-                }`}
-              >
-                <Compass className="h-3.5 w-3.5" />
-                Correlations & Future
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("inbox")}
-                className={`text-xs font-medium px-3 py-1 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5 ${
-                  activeTab === "inbox"
-                    ? "bg-white text-[#1D1D1F] shadow-xs"
-                    : "text-[#6E6E73] hover:text-[#1D1D1F]"
-                }`}
-              >
-                <Inbox className="h-3.5 w-3.5" />
-                Inbox & Briefing
-                {pendingCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-[#0071E3] text-white text-[10px] tabular-nums">
-                    {pendingCount}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("studio")}
-                className={`text-xs font-medium px-3 py-1 rounded-lg transition cursor-pointer inline-flex items-center gap-1 ${
-                  activeTab === "studio"
-                    ? "bg-white text-[#1D1D1F] shadow-xs"
-                    : "text-[#6E6E73] hover:text-[#1D1D1F]"
-                }`}
-              >
-                <Sliders className="h-3.5 w-3.5" />
-                Agent Studio
-              </button>
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {activeTab === "today" && (
-              <label className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-black/[0.08] px-2.5 py-1.5 text-xs text-[#424245]">
-                <Calendar className="h-3.5 w-3.5 text-[#6E6E73]" />
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="bg-transparent outline-none text-xs tabular-nums"
-                />
-              </label>
-            )}
-
-            <button
-              type="button"
-              onClick={handleSyncTelemetry}
-              disabled={syncing}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#FBFBFD] border border-black/[0.08] px-3 py-1.5 text-xs font-medium text-[#1D1D1F] cursor-pointer"
-              title="Sync ActivityWatch / Windows telemetry"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
-              <span className="hidden lg:inline">
-                {dashboard?.telemetry_status.mode === "live" ? "AW Live" : "AW Sim"}
-              </span>
-            </button>
-
-            {dashboard && (
-              <button
-                type="button"
-                onClick={() => setShowSettings(true)}
-                className="p-2 rounded-xl bg-white hover:bg-[#FBFBFD] border border-black/[0.08] text-[#424245] cursor-pointer"
-                title="Profile & Targets"
-              >
-                <Settings className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+      {refreshing && (
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] overflow-hidden">
+          <div className="h-full w-1/3 bg-[#4F5BD5]/60" style={{ animation: "shimmer 1.1s ease-in-out infinite" }} />
         </div>
+      )}
 
-        {/* Mobile Tab Switcher */}
-        <div className="md:hidden grid grid-cols-4 gap-1.5 px-4 pb-2.5">
-          {[
-            { id: "today", label: "Today" },
-            { id: "simulator", label: "Future" },
-            { id: "inbox", label: `Inbox${pendingCount > 0 ? ` (${pendingCount})` : ""}` },
-            { id: "studio", label: "Studio" },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id as MainTab)}
-              className={`text-xs font-medium py-1.5 rounded-lg ${
-                activeTab === t.id ? "bg-[#1D1D1F] text-white" : "bg-white text-[#6E6E73]"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="mx-auto max-w-[1560px] px-3 pb-[104px] pt-3.5 sm:px-5">
         {error && (
-          <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
-            {error} — Ensure the FastAPI backend is running on port 8000.
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#F3D6D1] bg-[#FBEDEB] px-3 py-2">
+            <span className="flex items-center gap-1.5 text-[11.5px] text-[#C05B4D]">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              {mode === "live"
+                ? "Local backend unreachable — start uvicorn on port 8000, or explore the sandbox."
+                : "Sandbox request failed. Reload to reseed the demo dataset."}
+            </span>
+            <div className="flex gap-1.5">
+              {mode === "live" && (
+                <button
+                  type="button"
+                  onClick={switchToSandbox}
+                  className="cursor-pointer rounded-lg bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white"
+                >
+                  Use sandbox
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void load()}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#F3D6D1] px-2.5 py-1 text-[11px] font-medium text-[#C05B4D]"
+              >
+                <RefreshCw className="h-3 w-3" /> Retry
+              </button>
+            </div>
           </div>
         )}
 
-        {loading && !dashboard ? (
-          <div className="py-20 text-center text-sm text-[#6E6E73]">
-            Loading My-Day behavioral twin...
+        {loading && !dash ? (
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="os-card h-[248px] animate-pulse bg-white/70" />
+            ))}
+            <div className="os-card h-[92px] animate-pulse bg-white/70 md:col-span-3" />
           </div>
-        ) : dashboard ? (
-          <>
-            {(activeTab === "today" || activeTab === "simulator") && (
-              <>
-                <DaylightHudStrip hud={dashboard.hud} brief={dashboard.brief} />
-                <QuickLogBar onLogged={() => loadDashboard(selectedDate || undefined)} />
-              </>
-            )}
-
-            {activeTab === "today" && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <div className="lg:col-span-7 space-y-4">
-                  <UnifiedTimeline
-                    events={dashboard.timeline_events}
-                    timezone={dashboard.profile.timezone}
-                    onUpdated={() => loadDashboard(selectedDate || undefined)}
-                  />
-
-                  <div className="rounded-2xl bg-white border border-black/[0.06] shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5">
-                    <h3 className="text-sm font-semibold text-[#1D1D1F] flex items-center gap-2 mb-2">
-                      <Sparkles className="h-4 w-4 text-[#0071E3]" />
-                      {dashboard.brief.headline}
-                    </h3>
-                    <ul className="space-y-1.5 text-xs text-[#424245]">
-                      {dashboard.brief.bullets.map((b, i) => (
-                        <li key={i} className="flex items-start gap-2">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#0071E3] mt-1.5 shrink-0" />
-                          <span>{b}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-5">
-                  <EnergyBalancePanel
-                    energy={dashboard.energy}
-                    nutritionLogs={dashboard.nutrition_logs}
-                    weightHistory={dashboard.weight_history}
-                    goals={dashboard.goals}
-                    selectedDate={dashboard.date}
-                    onUpdated={() => loadDashboard(selectedDate || undefined)}
-                  />
-                </div>
-              </div>
-            )}
-
-            {activeTab === "simulator" && <SimulatorView />}
-
-            {activeTab === "inbox" && (
-              <InboxBriefingView
-                brief={dashboard.brief}
-                onActionExecuted={() => loadDashboard(selectedDate || undefined)}
+        ) : dash ? (
+          <Suspense fallback={<AppFallback />}>
+            {activeApp === "today" && <TodayApp dash={dash} onChanged={load} />}
+            {activeApp === "timeline" && (
+              <TimelineApp
+                dash={dash}
+                focus={focusCategory}
+                onClearFocus={() => setFocusCategory(null)}
+                onChanged={load}
               />
             )}
-
-            {activeTab === "studio" && (
-              <AgentStudioView onInboxChanged={() => loadDashboard(selectedDate || undefined)} />
+            {activeApp === "fuel" && <FuelApp dash={dash} onChanged={load} />}
+            {activeApp === "future" && (
+              <FutureMirrorApp dash={dash} seed={futureSeed} onSeedApplied={() => setFutureSeed(null)} />
             )}
-          </>
-        ) : null}
+            {activeApp === "studio" && <StudioApp dash={dash} onChanged={load} />}
+          </Suspense>
+        ) : (
+          <div className="os-card p-8 text-center">
+            <p className="text-[13px] font-semibold text-[#0F172A]">No day data yet</p>
+            <p className="mt-1 text-[11.5px] text-[#64748B]">
+              Log a meal or sync telemetry to populate the OS, or continue in the sandbox showcase.
+            </p>
+            <button
+              type="button"
+              onClick={switchToSandbox}
+              className="mt-3 cursor-pointer rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+            >
+              Explore sandbox
+            </button>
+          </div>
+        )}
       </main>
 
-      {showSettings && dashboard && (
+      <OSDock active={activeApp} onSelect={selectApp} badge={pending.length} />
+
+      <CommandSpotlight
+        open={spotlightOpen}
+        onClose={() => setSpotlightOpen(false)}
+        onSaved={load}
+        onOpenFuture={openFuture}
+        onCite={handleCite}
+        onStartFocus={(minutes) => setZen({ open: true, minutes })}
+      />
+
+      {zen.open && dash && (
+        <ZenFocus
+          minutes={zen.minutes}
+          goalTitle={dash.goals[0]?.title ?? "Daily deep work target"}
+          distractionMinutes={dash.hud.distraction_minutes}
+          onClose={() => setZen({ open: false, minutes: zen.minutes })}
+          onLogged={load}
+        />
+      )}
+
+      {settingsOpen && dash && (
         <ProfileSettingsModal
-          profile={dashboard.profile}
-          onClose={() => setShowSettings(false)}
-          onSaved={() => loadDashboard(selectedDate || undefined)}
+          profile={dash.profile}
+          onClose={() => setSettingsOpen(false)}
+          onSaved={load}
         />
       )}
     </div>

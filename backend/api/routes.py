@@ -3,22 +3,32 @@
 from __future__ import annotations
 
 import platform
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 
 from backend.config import settings
 from backend.db.repository import ChronosRepository
+from backend.engines.ai_command_router import route_ai_command
 from backend.engines.brief_narrator import generate_daily_brief
-from backend.engines.time_utils import get_zone
+from backend.engines.time_utils import format_utc_iso, get_zone, parse_utc_iso
 from backend.engines.trajectory_engine import compute_rolling_correlations, project_trajectory
 from backend.schemas.models import (
+    AiCommandRequest,
+    AiCommandResponse,
+    CategoryType,
     CorrelationsResponse,
     DashboardResponse,
+    FocusSessionRequest,
+    FocusSessionResponse,
     Goal,
     GoalCreate,
+    HealthPing,
     HealthStatus,
+    LifeEvent,
+    LifeEventCreate,
     MobileIngestRequest,
     MobileIngestResponse,
     NutritionLog,
@@ -35,6 +45,11 @@ from backend.schemas.models import (
 from backend.telemetry.activitywatch_poller import ActivityWatchPoller
 
 router = APIRouter(prefix="/api/v1")
+
+
+class EventPatchRequest(BaseModel):
+    category: CategoryType | None = None
+    label: str | None = Field(default=None, max_length=200)
 
 
 def _get_repo(request: Request) -> ChronosRepository:
@@ -59,6 +74,61 @@ def health_check(request: Request) -> HealthStatus:
         activitywatch_mode="live" if poller.mode == "live" else "simulator",
         total_events=ev_count,
         total_days_logged=days_count,
+    )
+
+
+@router.get("/health/ping", response_model=HealthPing)
+def health_ping() -> HealthPing:
+    """Sub-5 ms liveness probe driving the frontend Live/Sandbox mode switch."""
+    return HealthPing(status="ok", mode="live")
+
+
+@router.post("/ai/command", response_model=AiCommandResponse)
+async def run_ai_command(request: Request, body: AiCommandRequest) -> AiCommandResponse:
+    """Route a natural-language OS command into a typed Generative UI card.
+
+    All arithmetic happens in the deterministic engines; the optional LLM only rephrases.
+    """
+    repo = _get_repo(request)
+    return await route_ai_command(repo, body.text)
+
+
+@router.post("/focus/sessions", response_model=FocusSessionResponse)
+async def log_focus_session(request: Request, body: FocusSessionRequest) -> FocusSessionResponse:
+    """Persist a completed Zen Focus block into ``life_events`` and refresh the day's burn."""
+    repo = _get_repo(request)
+    profile = repo.get_profile()
+    tz = get_zone(profile.timezone)
+
+    end_utc = parse_utc_iso(body.started_at) + timedelta(minutes=body.duration_min) if body.started_at else datetime.now(timezone.utc)
+    start_utc = end_utc - timedelta(minutes=body.duration_min)
+    local_day = start_utc.astimezone(tz).date()
+
+    async with repo.db.get_async_lock():
+        event, _ = repo.create_life_event(
+            LifeEventCreate(
+                dedup_key=None,
+                start_time=format_utc_iso(start_utc),
+                end_time=format_utc_iso(end_utc),
+                source="quick_log",
+                category="deep_work",
+                label=body.label,
+                cognitive_load=2,
+                metadata={"logged_via": "zen_focus", "duration_min": body.duration_min},
+            ),
+            ignore_duplicate=False,
+        )
+
+    repo.recompute_energy_for_date(local_day)
+    hud = repo.compute_daylight_hud(local_day)
+    return FocusSessionResponse(
+        event=event,
+        deep_work_minutes=hud.deep_work_minutes,
+        summary=(
+            f"Logged {body.duration_min}m of protected deep work. "
+            f"Today now stands at {hud.deep_work_minutes / 60:.1f}h of a "
+            f"{hud.focus_target_minutes / 60:.1f}h target."
+        ),
     )
 
 
@@ -148,6 +218,17 @@ async def delete_event(request: Request, event_id: int) -> dict[str, Any]:
     if not ok:
         raise HTTPException(status_code=404, detail="Life event not found")
     return {"deleted": True, "id": event_id}
+
+
+@router.patch("/events/{event_id}", response_model=LifeEvent)
+async def patch_event(request: Request, event_id: int, body: EventPatchRequest) -> LifeEvent:
+    """Re-tag or rename a timeline block (used by the Timeline inspector)."""
+    repo = _get_repo(request)
+    async with repo.db.get_async_lock():
+        updated = repo.update_life_event(event_id, category=body.category, label=body.label)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Life event not found")
+    return updated
 
 
 @router.post("/weights", response_model=WeightLog)

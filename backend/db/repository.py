@@ -220,6 +220,33 @@ class ChronosRepository:
         self.recompute_energy_for_date(affected_day)
         return True
 
+    def update_life_event(
+        self,
+        event_id: int,
+        category: CategoryType | None = None,
+        label: str | None = None,
+    ) -> LifeEvent | None:
+        """Re-tag or rename a timeline block, then refresh that day's energy burn."""
+        profile = self.get_profile()
+        with self.db.connection() as conn:
+            row = conn.execute("SELECT * FROM life_events WHERE id = ?", (event_id,)).fetchone()
+            if row is None:
+                return None
+            new_category = category or row["category"]
+            new_label = label if label is not None else row["label"]
+            conn.execute(
+                "UPDATE life_events SET category = ?, label = ? WHERE id = ?",
+                (new_category, new_label, event_id),
+            )
+            start_time = str(row["start_time"])
+
+        local_day = utc_to_local_date(start_time, profile.timezone)
+        self.recompute_energy_for_date(local_day)
+        for ev in self.get_timeline_events_for_local_date(local_day, profile.timezone):
+            if ev.id == event_id:
+                return ev
+        return None
+
     def get_events_in_utc_bounds(
         self,
         bound_start_utc: datetime,

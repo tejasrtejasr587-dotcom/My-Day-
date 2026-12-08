@@ -375,6 +375,116 @@ export interface RulesConfig {
   triggers: RuleTrigger[];
 }
 
+// ---- Phase 4: AI OS command surface (POST /api/v1/ai/command) ----
+
+export type AiIntent = "log" | "simulate" | "brief" | "focus" | "rule" | "unknown";
+export type AiCardType = "meal_activity" | "trajectory_delta" | "briefing" | "focus_launch" | "rule_diff" | "none";
+
+export interface MetricCitation {
+  label: string;
+  value: string;
+  target: {
+    kind: "timeline" | "app" | "metric";
+    category?: CategoryType;
+    app?: "today" | "timeline" | "fuel" | "future" | "studio" | "zen";
+  };
+}
+
+export interface MealActivityItem {
+  index: number;
+  query_name: string;
+  matched_name: string;
+  grams: number;
+  unit: string;
+  quantity: number;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  confidence_label: "Database Match" | "Estimated";
+  source_dataset: string;
+}
+
+export interface MealActivityCard {
+  kind: "meal_activity";
+  text: string;
+  meal_type: MealType;
+  items: MealActivityItem[];
+  totals: { kcal: number; protein_g: number; carbs_g: number; fat_g: number };
+  workouts: { label: string; duration_min: number; net_kcal: number }[];
+}
+
+export interface TrajectoryDeltaCard {
+  kind: "trajectory_delta";
+  request: SimulatorRequest;
+  day30_weight_kg: number;
+  day90_weight_kg: number;
+  day30_delta_kg: number;
+  day90_delta_kg: number;
+  deep_work_gain_hrs: number;
+  projected_goal_date: string | null;
+  headline: string;
+}
+
+export interface BriefingCard {
+  kind: "briefing";
+  headline: string;
+  bullets: { text: string; citations: MetricCitation[] }[];
+}
+
+export interface FocusLaunchCard {
+  kind: "focus_launch";
+  duration_min: number;
+  label: string;
+}
+
+export interface RuleDiffLine {
+  type: "add" | "remove" | "context";
+  text: string;
+}
+
+export interface RuleDiffCard {
+  kind: "rule_diff";
+  rule: RuleTrigger;
+  yaml_after: string;
+  diff: RuleDiffLine[];
+}
+
+export type AiCard =
+  | MealActivityCard
+  | TrajectoryDeltaCard
+  | BriefingCard
+  | FocusLaunchCard
+  | RuleDiffCard;
+
+export interface AiCommandResponse {
+  intent: AiIntent;
+  message: string;
+  ui_card_type: AiCardType;
+  card_payload: AiCard | null;
+  citations: MetricCitation[];
+  parser_mode: "deterministic" | "llm";
+}
+
+export interface HealthPing {
+  status: string;
+  mode: string;
+  version: string;
+  app_name?: string;
+}
+
+export interface FocusSessionRequest {
+  duration_min: number;
+  label?: string;
+  started_at?: string;
+}
+
+export interface FocusSessionResponse {
+  event: LifeEvent | null;
+  deep_work_minutes: number;
+  summary: string;
+}
+
 export interface StudioBrainResponse {
   user_md: string;
   memory_md: string;

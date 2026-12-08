@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, Field
 
 Sex = Literal["male", "female", "other"]
@@ -335,3 +335,132 @@ class HealthStatus(BaseModel):
     activitywatch_mode: Literal["live", "simulator"]
     total_events: int
     total_days_logged: int
+
+
+class HealthPing(BaseModel):
+    """Sub-5 ms liveness probe used by the frontend Live/Sandbox mode switch."""
+
+    status: str = "ok"
+    mode: str = "live"
+    version: str = "0.2.0"
+    app_name: str = "My-Day"
+
+
+# ---------- Phase 4: AI OS command routing & Generative UI cards ----------
+
+AiIntent = Literal["log", "simulate", "brief", "focus", "rule", "unknown"]
+AiCardType = Literal["meal_activity", "trajectory_delta", "briefing", "focus_launch", "rule_diff", "none"]
+
+
+class CitationTarget(BaseModel):
+    kind: Literal["timeline", "app", "metric"] = "metric"
+    category: CategoryType | None = None
+    app: str | None = None
+
+
+class MetricCitation(BaseModel):
+    label: str
+    value: str
+    target: CitationTarget = Field(default_factory=CitationTarget)
+
+
+class MealActivityItem(BaseModel):
+    index: int = Field(ge=0)
+    query_name: str
+    matched_name: str
+    grams: float = Field(ge=0.0)
+    unit: str = "serving"
+    quantity: float = Field(gt=0.0)
+    kcal: float = Field(ge=0.0)
+    protein_g: float = Field(ge=0.0)
+    carbs_g: float = Field(ge=0.0)
+    fat_g: float = Field(ge=0.0)
+    confidence_label: str = "Estimated"
+    source_dataset: str = "Heuristic"
+
+
+class MealActivityCard(BaseModel):
+    kind: Literal["meal_activity"] = "meal_activity"
+    text: str
+    meal_type: MealType = "snack"
+    items: list[MealActivityItem] = Field(default_factory=list)
+    totals: dict[str, float] = Field(default_factory=dict)
+    workouts: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class TrajectoryDeltaCard(BaseModel):
+    kind: Literal["trajectory_delta"] = "trajectory_delta"
+    request: SimulatorRequest
+    day30_weight_kg: float
+    day90_weight_kg: float
+    day30_delta_kg: float
+    day90_delta_kg: float
+    deep_work_gain_hrs: float
+    projected_goal_date: str | None = None
+    headline: str
+
+
+class BriefingBullet(BaseModel):
+    text: str
+    citations: list[MetricCitation] = Field(default_factory=list)
+
+
+class BriefingCard(BaseModel):
+    kind: Literal["briefing"] = "briefing"
+    headline: str
+    bullets: list[BriefingBullet] = Field(default_factory=list)
+
+
+class FocusLaunchCard(BaseModel):
+    kind: Literal["focus_launch"] = "focus_launch"
+    duration_min: int = Field(ge=1, le=480)
+    label: str = "Deep work · protected block"
+
+
+class RuleDiffLine(BaseModel):
+    type: Literal["add", "remove", "context"]
+    text: str
+
+
+class RuleDiffCard(BaseModel):
+    kind: Literal["rule_diff"] = "rule_diff"
+    rule: dict[str, Any] = Field(default_factory=dict)
+    yaml_after: str = ""
+    diff: list[RuleDiffLine] = Field(default_factory=list)
+
+
+AiCard = Annotated[
+    Union[
+        MealActivityCard,
+        TrajectoryDeltaCard,
+        BriefingCard,
+        FocusLaunchCard,
+        RuleDiffCard,
+    ],
+    Field(discriminator="kind"),
+]
+
+
+class AiCommandRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class AiCommandResponse(BaseModel):
+    intent: AiIntent
+    message: str
+    ui_card_type: AiCardType = "none"
+    card_payload: AiCard | None = None
+    citations: list[MetricCitation] = Field(default_factory=list)
+    parser_mode: Literal["deterministic", "llm"] = "deterministic"
+
+
+class FocusSessionRequest(BaseModel):
+    duration_min: int = Field(ge=1, le=480)
+    label: str = Field(default="Zen Focus session", max_length=120)
+    started_at: str | None = None
+
+
+class FocusSessionResponse(BaseModel):
+    event: LifeEvent | None = None
+    deep_work_minutes: float
+    summary: str

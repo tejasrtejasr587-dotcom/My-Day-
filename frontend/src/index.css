@@ -1,14 +1,273 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    --canvas: #f7f8fa;
+    --ink: #0f172a;
+    --ink-soft: #334155;
+    --muted: #64748b;
+    --faint: #94a3b8;
+    --hairline: rgba(15, 23, 42, 0.08);
+    --hairline-strong: rgba(15, 23, 42, 0.14);
+
+    --sage: #4f7a5f;
+    --sage-tint: #eef4ef;
+    --amber: #b77a1e;
+    --amber-tint: #fbf3e3;
+    --coral: #c05b4d;
+    --coral-tint: #fbedeb;
+    --indigo: #4f5bd5;
+    --indigo-tint: #eeeffb;
+
+    --elev-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.05);
+    --elev-2: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 26px -14px rgba(15, 23, 42, 0.22);
+    --elev-3: 0 2px 6px rgba(15, 23, 42, 0.05), 0 18px 42px -18px rgba(15, 23, 42, 0.28);
+    --radius-card: 18px;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
   html,
+  body,
+  #root {
+    height: 100%;
+  }
+
   body {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-    background-color: #f5f5f7;
-    color: #1d1d1f;
+    margin: 0;
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "ss01" 1, "cv01" 1;
+    overflow-x: clip;
+    transition: background-color 900ms ease;
+  }
+
+  ::selection {
+    background: rgba(79, 91, 213, 0.16);
+    color: var(--ink);
+  }
+
+  button {
+    font-family: inherit;
+  }
+
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(79, 91, 213, 0.55);
+    outline-offset: 2px;
+    border-radius: 8px;
   }
 }
 
-.tabular-nums {
+/* ---------- Circadian canvas: one variable on the root, no repaint storms ---------- */
+[data-canvas="morning"] {
+  --canvas: #faf9f6;
+}
+[data-canvas="midday"] {
+  --canvas: #f7f8fa;
+}
+[data-canvas="evening"] {
+  --canvas: #f8f5f0;
+}
+[data-canvas="latenight"] {
+  --canvas: #efece6;
+}
+[data-canvas="crisp"] {
+  --canvas: #f7f8fa;
+}
+[data-canvas="warm"] {
+  --canvas: #f8f5f0;
+}
+
+/* ---------- Primitives ---------- */
+.os-card {
+  background: #ffffff;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--elev-1);
+}
+
+.os-card-quiet {
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: var(--radius-card);
+}
+
+.hairline {
+  border-color: var(--hairline);
+}
+
+.mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* The only two translucent surfaces in the OS. */
+.glass {
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  .glass {
+    background: rgba(255, 255, 255, 0.97);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.18) transparent;
+}
+.thin-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.16);
+  border-radius: 999px;
+}
+
+/* ---------- Range sliders (Future Mirror) ---------- */
+input[type="range"].os-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].os-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.1);
+}
+input[type="range"].os-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.1);
+}
+input[type="range"].os-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  margin-top: -6px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid rgba(15, 23, 42, 0.22);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+  transition: transform 140ms ease;
+}
+input[type="range"].os-range:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+input[type="range"].os-range::-moz-range-thumb {
+  height: 16px;
+  width: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid rgba(15, 23, 42, 0.22);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+}
+
+/* ---------- Motion: GPU-only, and off when the user asks ---------- */
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.breathe {
+  animation: breathe 3.6s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes dash-draw {
+  from {
+    stroke-dashoffset: var(--dash-len, 1200);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.contain-paint {
+  contain: layout paint style;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .breathe {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Recharts focus outlines on the SVG wrapper are noisy inside cards. */
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
 }

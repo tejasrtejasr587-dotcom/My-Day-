@@ -1,11 +1,17 @@
 import type {
   AgentApproval,
   AgentModelConfig,
+  AiCommandResponse,
+  CategoryType,
   CollectorStatus,
   CorrelationsResponse,
   DashboardResponse,
+  FocusSessionRequest,
+  FocusSessionResponse,
   FoodCatalogItem,
+  HealthPing,
   InboxResponse,
+  LifeEvent,
   McpServerConfig,
   NutritionLog,
   PrivacyConfig,
@@ -18,6 +24,7 @@ import type {
   UserProfile,
   WeightLog,
 } from "../types/chronos";
+import { sandboxApi } from "../sandbox/api";
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -31,7 +38,12 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export const api = {
+/** The real FastAPI surface (Live Local OS Mode). */
+const liveApi = {
+  ping(): Promise<HealthPing> {
+    return requestJson<HealthPing>("/api/v1/health/ping");
+  },
+
   getDashboard(date?: string): Promise<DashboardResponse> {
     const query = date ? `?date=${encodeURIComponent(date)}` : "";
     return requestJson<DashboardResponse>(`/api/v1/dashboard${query}`);
@@ -41,6 +53,20 @@ export const api = {
     return requestJson<QuickLogResponse>("/api/v1/quick-log", {
       method: "POST",
       body: JSON.stringify({ text }),
+    });
+  },
+
+  aiCommand(text: string): Promise<AiCommandResponse> {
+    return requestJson<AiCommandResponse>("/api/v1/ai/command", {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    });
+  },
+
+  logFocusSession(payload: FocusSessionRequest): Promise<FocusSessionResponse> {
+    return requestJson<FocusSessionResponse>("/api/v1/focus/sessions", {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
   },
 
@@ -66,6 +92,13 @@ export const api = {
   deleteEvent(eventId: number): Promise<{ deleted: boolean }> {
     return requestJson<{ deleted: boolean }>(`/api/v1/events/${eventId}`, {
       method: "DELETE",
+    });
+  },
+
+  updateEvent(eventId: number, patch: { category?: CategoryType; label?: string }): Promise<LifeEvent> {
+    return requestJson<LifeEvent>(`/api/v1/events/${eventId}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
     });
   },
 
@@ -108,7 +141,7 @@ export const api = {
     );
   },
 
-  // ---- Phase 3: Collectors, Privacy, Inbox & Agent Studio ----
+  // ---- Collectors, Privacy, Inbox & Agent Studio ----
 
   getCollectors(): Promise<{ collectors: CollectorStatus[]; privacy: PrivacyConfig }> {
     return requestJson<{ collectors: CollectorStatus[]; privacy: PrivacyConfig }>(
@@ -168,10 +201,7 @@ export const api = {
   ): Promise<{ reply: string; tool_calls: string[]; outcomes: unknown[] }> {
     return requestJson<{ reply: string; tool_calls: string[]; outcomes: unknown[] }>(
       "/api/v1/agent/chat",
-      {
-        method: "POST",
-        body: JSON.stringify({ message }),
-      }
+      { method: "POST", body: JSON.stringify({ message }) }
     );
   },
 
@@ -252,3 +282,35 @@ export const api = {
     );
   },
 };
+
+export type ApiSurface = typeof liveApi;
+
+export type ApiMode = "live" | "sandbox";
+
+let apiMode: ApiMode = "live";
+
+/** Swapped by `useMode()` when the local FastAPI probe fails (or recovers). */
+export function setApiMode(mode: ApiMode): void {
+  apiMode = mode;
+}
+
+export function getApiMode(): ApiMode {
+  return apiMode;
+}
+
+/**
+ * One API surface, two implementations. Keeping the facade here means every existing
+ * view (timeline, energy panel, studio, simulator) works untouched in Sandbox Mode.
+ */
+export const api: ApiSurface = Object.fromEntries(
+  (Object.keys(liveApi) as (keyof ApiSurface)[]).map((key) => [
+    key,
+    (...args: unknown[]) => {
+      const target: Record<string, (...a: unknown[]) => Promise<unknown>> =
+        apiMode === "sandbox"
+          ? (sandboxApi as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)
+          : (liveApi as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>);
+      return target[key](...args);
+    },
+  ])
+) as ApiSurface;
