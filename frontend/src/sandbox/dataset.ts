@@ -663,6 +663,16 @@ export function projectSandbox(base: {
 
   const p30 = points[Math.min(29, points.length - 1)];
   const p90 = points[Math.min(89, points.length - 1)];
+  const day90Delta = round1(p90.projected_weight_kg - base.startWeightKg);
+  const weightDir =
+    day90Delta < -0.2
+      ? `${Math.abs(day90Delta)} kg lighter (${p90.projected_weight_kg} kg)`
+      : day90Delta > 0.2
+      ? `${day90Delta} kg heavier (${p90.projected_weight_kg} kg)`
+      : `steady near ${p90.projected_weight_kg} kg`;
+  const futureNote =
+    `From 90-day Future You (${p90.date}): holding ${round1(projDeepWork)}h/day deep work ` +
+    `and ${round1(projWorkouts)} workouts/wk puts body weight ${weightDir} at ~${round1(projIntake)} kcal/day.`;
 
   return {
     horizon_days: req.horizon_days,
@@ -674,10 +684,11 @@ export function projectSandbox(base: {
     day30_weight_kg: p30.projected_weight_kg,
     day90_weight_kg: p90.projected_weight_kg,
     day30_delta_kg: round1(p30.projected_weight_kg - base.startWeightKg),
-    day90_delta_kg: round1(p90.projected_weight_kg - base.startWeightKg),
+    day90_delta_kg: day90Delta,
     projected_daily_deep_work_hrs: round1(projDeepWork),
     projected_weekly_workouts: round1(projWorkouts),
     uncertainty_pct: base.uncertaintyPct,
+    future_note: futureNote,
     points,
   };
 }

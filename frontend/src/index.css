@@ -69,6 +69,12 @@
     outline-offset: 2px;
     border-radius: 8px;
   }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
 }
 
 /* ---------- Circadian canvas: one variable on the root, no repaint storms ---------- */

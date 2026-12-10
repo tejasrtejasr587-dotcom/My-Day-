@@ -1,94 +1,77 @@
-# My-Day (v0.1) — Personal Behavioral Twin & Life OS
+# My-Day — Local-First Spatial Personal Behavioral Twin & Agentic Life OS
 
-**My-Day** is a lightweight, local-first Personal Behavioral Twin and Life OS (built on the Chronos OS v0.1 architecture) designed to run smoothly on a standard Windows 11 laptop (8 GB RAM) with zero cloud dependencies, Docker containers, or heavyweight ML runtimes.
-
-It unifies passive desktop screen telemetry (ActivityWatch + built-in Windows fallback simulator), mobile companion sync readiness (`UsageStatsManager` + `Health Connect`), daily routines, workouts, grounded calorie intake (IFCT 2017 Indian staples + USDA FoodData Central), anti-double-counting energy expenditure, and deterministic 30/90-day trajectory analytics inside a calm, Apple HIG-inspired light-mode dashboard.
+**My-Day** unifies desktop screen telemetry (ActivityWatch + optional Screenpipe), Android phone usage & Health Connect sync, daily routines, grounded Indian + global calorie tracking (IFCT 2017 + USDA FoodData Central), anti-double-counting energy expenditure, deterministic 30/90-day trajectory simulation, and a model-agnostic Pydantic AI agent studio inside an Apple HIG light-mode **Spatial Browser OS**.
 
 ---
 
-## Core Guarantees
-
-1. **Deterministic Math First, LLM Second:** All calorie totals, Mifflin-St Jeor BMR, Net METs, step-overlap NEAT guards, TEF, EWMA weight trends, Adaptive TDEE, rolling Pearson/Spearman correlations, and 30/90-day projections run in unit-tested Python modules (`backend/engines/`). Optional LLM API keys in `.env` are used strictly for structured NL parsing and narrating pre-verified JSON metrics.
-2. **Anti-Double-Counting Calorie Architecture:**
-   - **Net Exercise (EAT):** `max(0, MET - 1.0) * weight_kg * duration_hours` (resting 1.0 MET and passive sitting/studying excluded).
-   - **NEAT Step-Overlap Guard:** Ambulatory workout steps (running, walking, badminton, cricket) are subtracted from total daily `steps_count` before calculating walking NEAT.
-   - **Wearable Priority:** Properly distinguishes Health Connect `TotalCaloriesBurnedRecord` (overrides full day when coverage >= 20h) vs. `ActiveCaloriesBurnedRecord` (replaces NEAT + EAT while preserving BMR + TEF).
-   - **Adaptive TDEE Calibration:** Evaluates only completed past days (`kcal >= max(800, 0.5*BMR)`), applies EWMA (`alpha = 0.15`), rejects >1.5%/week outliers, and blends smoothly once >= 14 valid days exist.
-3. **100% Local-First Privacy:** Data lives in `./data/chronos.db` (SQLite WAL mode, git-ignored).
-
----
-
-## Windows 11 PowerShell Quickstart
-
-> **Python 3.11+ Note:** If default `python` on your PATH points to an older version (e.g. Python 3.8), always use the Windows `py -3.11` launcher when creating the virtual environment.
-
-### 1. Backend Setup & Seed (PowerShell)
+## One-Click Windows 11 Startup
 
 ```powershell
-# 1. Create and activate Python 3.11 virtual environment
+.\start-myday.ps1
+```
+
+To allow your Android Companion app on the same Wi-Fi network to push batches to your laptop:
+
+```powershell
+.\start-myday.ps1 -LanSync
+```
+
+Open **http://localhost:5173** (Spatial OS) or **http://localhost:8000/docs** (FastAPI OpenAPI).
+
+> **Sandbox Mode:** Opening the frontend standalone without FastAPI running automatically enters **Interactive Web Sandbox Mode** with realistic 14-day synthetic data.
+
+---
+
+## Manual Backend, Frontend & Mobile Commands
+
+### Backend (`py -3.11`)
+
+```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-# 2. Install lightweight dependencies
 pip install -r requirements.txt
-
-# 3. Seed realistic 14-day + today synthetic behavioral & nutrition history
 python scripts\seed_demo_data.py
-
-# 4. Run unit & API integration tests (must be 100% pass)
 pytest -v
-
-# 5. Start FastAPI backend on port 8000
 uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### 2. Frontend Dashboard Setup (Second PowerShell Window)
+### Frontend (`frontend/`)
 
 ```powershell
 cd frontend
 npm install
+npx tsc --noEmit
+npm run build
 npm run dev
 ```
 
-Open **http://localhost:5173** in your browser.
+### Android Companion (`mobile/`)
+
+- Native Kotlin bridges: `UsageStatsBridge.kt`, `HealthConnectBridge.kt`, `OfflineQueueDb.kt`, `MyDaySyncWorker.kt`.
+- Run static analysis & unit tests:
+
+```powershell
+cd mobile
+flutter analyze
+flutter test
+```
 
 ---
 
-## Optional Configuration (`.env`)
+## Read-Only FastMCP Server
 
-Copy `.env.example` to `.env` if you want to customize timezone, ActivityWatch URL, or plug in an OpenAI-compatible LLM key for NL quick-log extraction:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Everything works 100% offline with zero `.env` changes using the deterministic rule parser (`backend/engines/quick_log_parser.py`) and built-in ActivityWatch simulator fallback (`backend/telemetry/activitywatch_poller.py`).
-
----
-
-## Android Mobile Companion & Read-Only MCP Server
-
-Send batched `UsageStatsManager` and `Health Connect` payloads to:
-
-```http
-POST http://127.0.0.1:8000/api/v1/ingest/mobile
-Content-Type: application/json
-```
-
-Expose your local **My-Day** twin safely (read-only) to Claude Desktop, Cursor, or VS Code via **FastMCP**:
+Expose read-only My-Day tools (`get_daylight_status`, `get_energy_summary`, `query_life_events`, `get_trajectory_report`) to Claude Desktop, Cursor, or VS Code:
 
 ```powershell
-# STDIO transport
 .\.venv\Scripts\python.exe -m backend.mcp_server --transport stdio
-
-# Streamable HTTP transport (port 8001)
+# or Streamable HTTP:
 .\.venv\Scripts\python.exe -m backend.mcp_server --transport streamable-http --port 8001
 ```
 
 ---
 
-## Agent Studio & File-First Config (`./config/`)
+## Architecture & Audit Docs
 
-Starter templates are tracked in `./config.templates/`. On first boot, **My-Day** copies missing files into git-ignored `./config/` (`USER.md`, `MEMORY.md`, `RULES.yaml`, `mcp_servers.json`, `skills/*.md`). You can edit them directly on disk or visually inside the **Agent Studio** tab.
-
-See [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) for the full design and security audit.
+- [`AUDIT_REPORT.md`](AUDIT_REPORT.md) — Stage 0 full-stack audit & resolved technical risks.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — Core calorie math, anti-double-counting invariants, schema & REST API contract.
+- [`AGENT_ARCHITECTURE.md`](AGENT_ARCHITECTURE.md) — Collector registry, pre-DB privacy filter, Pydantic AI gatekeeper (`L1`/`L2`/`L3`), and MCP safety design.

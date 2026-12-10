@@ -8,7 +8,7 @@ interface Props {
 }
 
 const EXAMPLE_PROMPTS = [
-  "Woke up at 6:40, ate 2 masala dosa with sambar and 1 boiled egg, did 45 min weight lifting",
+  "Woke up 6:40, ate 2 masala dosa, sambar, 1 boiled egg, 45m push workout",
   "1 scoop whey protein with 250ml toned milk and 1 banana",
   "Lunch: 2 chapati, 150g paneer bhurji, 1 katori dal tadka",
   "Ran 30 min, studied 90 min",

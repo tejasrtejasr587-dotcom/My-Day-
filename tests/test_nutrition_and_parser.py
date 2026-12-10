@@ -50,6 +50,18 @@ def test_composite_quick_log_parses_wake_meal_and_workout(food_db: NutritionData
     assert parsed.workouts[0].duration_min == 45.0
 
 
+def test_shorthand_duration_push_workout_and_compact_wake() -> None:
+    text = "Woke up 6:40, ate 2 masala dosa, sambar, 1 boiled egg, 45m push workout"
+    parsed = parse_quick_log_deterministic(text)
+    assert len(parsed.routines) == 1
+    assert parsed.routines[0].hhmm_local == "06:40"
+    assert len(parsed.meals) == 1
+    assert len(parsed.meals[0].items) == 3
+    assert len(parsed.workouts) == 1
+    assert parsed.workouts[0].duration_min == 45.0
+    assert "push workout" in parsed.workouts[0].activity_name.lower()
+
+
 def test_fuzzy_guard_prevents_egg_matching_eggplant_and_handles_grams(food_db: NutritionDatabase) -> None:
     egg = food_db.build_parsed_item("egg", quantity=3, unit="eggs")
     assert egg.food_id == "usda_boiled_egg"

@@ -40,6 +40,7 @@ from backend.schemas.models import (
     GoalCreate,
     LifeEvent,
     LifeEventCreate,
+    LifeEventUpdate,
     MealType,
     MobileIngestRequest,
     MobileIngestResponse,
@@ -137,17 +138,19 @@ class ChronosRepository:
         start_iso = format_utc_iso(start_dt)
         end_iso = format_utc_iso(end_dt)
         meta_json = json.dumps(ev.metadata or {})
+        idem_key = ev.idempotency_key or ev.dedup_key
 
         with self.db.connection() as conn:
-            if ev.dedup_key and ignore_duplicate:
+            if idem_key and ignore_duplicate:
                 cur = conn.execute(
                     """
                     INSERT OR IGNORE INTO life_events
-                    (dedup_key, start_time, end_time, duration_sec, source, category, label, cognitive_load, metadata_json)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (dedup_key, idempotency_key, start_time, end_time, duration_sec, source, category, label, cognitive_load, metadata_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        ev.dedup_key,
+                        idem_key,
+                        idem_key,
                         start_iso,
                         end_iso,
                         duration_sec,
@@ -165,9 +168,10 @@ class ChronosRepository:
                 cur = conn.execute(
                     """
                     INSERT INTO life_events
-                    (dedup_key, start_time, end_time, duration_sec, source, category, label, cognitive_load, metadata_json)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (dedup_key, idempotency_key, start_time, end_time, duration_sec, source, category, label, cognitive_load, metadata_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(dedup_key) DO UPDATE SET
+                        idempotency_key = excluded.idempotency_key,
                         end_time = excluded.end_time,
                         duration_sec = excluded.duration_sec,
                         category = excluded.category,
@@ -176,7 +180,8 @@ class ChronosRepository:
                         metadata_json = excluded.metadata_json
                     """,
                     (
-                        ev.dedup_key,
+                        idem_key,
+                        idem_key,
                         start_iso,
                         end_iso,
                         duration_sec,
@@ -188,15 +193,17 @@ class ChronosRepository:
                     ),
                 )
                 row_id = cur.lastrowid
-                if not row_id and ev.dedup_key:
+                if not row_id and idem_key:
                     existing = conn.execute(
-                        "SELECT id FROM life_events WHERE dedup_key = ?", (ev.dedup_key,)
+                        "SELECT id FROM life_events WHERE dedup_key = ? OR idempotency_key = ?",
+                        (idem_key, idem_key),
                     ).fetchone()
                     row_id = int(existing["id"]) if existing else 0
 
         created = LifeEvent(
             id=int(row_id),
-            dedup_key=ev.dedup_key,
+            dedup_key=idem_key,
+            idempotency_key=idem_key,
             start_time=start_iso,
             end_time=end_iso,
             duration_sec=duration_sec,
@@ -207,6 +214,54 @@ class ChronosRepository:
             metadata=ev.metadata or {},
         )
         return created, False
+
+    def update_life_event(
+        self,
+        event_id: int,
+        patch: LifeEventUpdate | None = None,
+        *,
+        category: CategoryType | None = None,
+        label: str | None = None,
+        cognitive_load: int | None = None,
+    ) -> LifeEvent | None:
+        """Re-tag, rename, or update cognitive load of a timeline block, then refresh burn."""
+        profile = self.get_profile()
+        with self.db.connection(readonly=True) as conn:
+            row = conn.execute("SELECT * FROM life_events WHERE id = ?", (event_id,)).fetchone()
+        if row is None:
+            return None
+
+        eff_cat = patch.category if (patch and patch.category is not None) else category
+        eff_label = patch.label if (patch and patch.label is not None) else label
+        eff_load = patch.cognitive_load if (patch and patch.cognitive_load is not None) else cognitive_load
+
+        new_cat = eff_cat or row["category"]
+        new_label = eff_label if eff_label is not None else row["label"]
+        new_load = eff_load if eff_load is not None else int(row["cognitive_load"])
+
+        with self.db.connection() as conn:
+            conn.execute(
+                "UPDATE life_events SET category = ?, label = ?, cognitive_load = ? WHERE id = ?",
+                (new_cat, new_label, new_load, event_id),
+            )
+            updated = conn.execute("SELECT * FROM life_events WHERE id = ?", (event_id,)).fetchone()
+
+        affected_day = utc_to_local_date(row["start_time"], profile.timezone)
+        self.recompute_energy_for_date(affected_day)
+
+        return LifeEvent(
+            id=int(updated["id"]),
+            dedup_key=updated["dedup_key"],
+            idempotency_key=updated["idempotency_key"] or updated["dedup_key"],
+            start_time=updated["start_time"],
+            end_time=updated["end_time"],
+            duration_sec=int(updated["duration_sec"]),
+            source=updated["source"],
+            category=updated["category"],
+            label=updated["label"],
+            cognitive_load=int(updated["cognitive_load"]),
+            metadata=json.loads(updated["metadata_json"] or "{}"),
+        )
 
     def delete_life_event(self, event_id: int) -> bool:
         profile = self.get_profile()
@@ -219,33 +274,6 @@ class ChronosRepository:
             conn.execute("DELETE FROM life_events WHERE id = ?", (event_id,))
         self.recompute_energy_for_date(affected_day)
         return True
-
-    def update_life_event(
-        self,
-        event_id: int,
-        category: CategoryType | None = None,
-        label: str | None = None,
-    ) -> LifeEvent | None:
-        """Re-tag or rename a timeline block, then refresh that day's energy burn."""
-        profile = self.get_profile()
-        with self.db.connection() as conn:
-            row = conn.execute("SELECT * FROM life_events WHERE id = ?", (event_id,)).fetchone()
-            if row is None:
-                return None
-            new_category = category or row["category"]
-            new_label = label if label is not None else row["label"]
-            conn.execute(
-                "UPDATE life_events SET category = ?, label = ? WHERE id = ?",
-                (new_category, new_label, event_id),
-            )
-            start_time = str(row["start_time"])
-
-        local_day = utc_to_local_date(start_time, profile.timezone)
-        self.recompute_energy_for_date(local_day)
-        for ev in self.get_timeline_events_for_local_date(local_day, profile.timezone):
-            if ev.id == event_id:
-                return ev
-        return None
 
     def get_events_in_utc_bounds(
         self,
@@ -284,6 +312,7 @@ class ChronosRepository:
                 LifeEvent(
                     id=int(row["id"]),
                     dedup_key=row["dedup_key"],
+                    idempotency_key=row["idempotency_key"] if "idempotency_key" in row.keys() else row["dedup_key"],
                     start_time=format_utc_iso(s_dt),
                     end_time=format_utc_iso(e_dt),
                     duration_sec=dur_sec,
@@ -902,10 +931,11 @@ class ChronosRepository:
 
         for ue in payload.usage_events:
             cat, load = (ue.category, 1 if ue.category == "deep_work" else -1 if ue.category == "distraction" else 0) if ue.category else _classify_mobile_app(ue.package_name, ue.app_label)
-            dkey = make_dedup_key("android", payload.device_id, ue.package_name, ue.start_time)
+            dkey = ue.idempotency_key or make_dedup_key("android", payload.device_id, ue.package_name, ue.start_time)
             _, dup = self.create_life_event(
                 LifeEventCreate(
                     dedup_key=dkey,
+                    idempotency_key=dkey,
                     start_time=ue.start_time,
                     end_time=ue.end_time,
                     source="android",

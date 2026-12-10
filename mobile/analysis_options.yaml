@@ -1,0 +1,9 @@
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+linter:
+  rules:
+    - prefer_const_constructors
+    - avoid_print
+    - prefer_final_locals

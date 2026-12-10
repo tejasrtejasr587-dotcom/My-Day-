@@ -217,8 +217,8 @@ def project_trajectory(
     proj_intake = max(1100.0, baseline_intake_kcal + req.delta_kcal_day)
     delta_tef = compute_tef_kcal(proj_intake) - compute_tef_kcal(baseline_intake_kcal)
 
-    # Late-night phone cut recovers morning alertness -> deep work gain
-    recovered_focus_hrs = (-req.delta_late_screen_min * 0.35) / 60.0
+    # Late-night phone cut & earlier bedtime recover morning alertness -> bounded deep work gain
+    recovered_focus_hrs = ((-req.delta_late_screen_min * 0.35) + (-req.delta_bedtime_min * 0.25)) / 60.0
     proj_daily_deep_work = max(
         0.5,
         min(12.0, baseline_deep_work_hrs + recovered_focus_hrs + (req.delta_deep_work_min / 60.0)),
@@ -287,6 +287,17 @@ def project_trajectory(
 
     p30 = points[min(29, len(points) - 1)]
     p90 = points[min(89, len(points) - 1)]
+    d90_delta = round(p90.projected_weight_kg - starting_weight_kg, 2)
+    cum_dw_90 = p90.cumulative_deep_work_hrs
+    dw_gain = round(cum_dw_90 - p90.baseline_deep_work_hrs, 1)
+
+    future_note = (
+        f"Note from 90-Day Future You: Holding {int(round(proj_intake))} kcal/day and "
+        f"{proj_weekly_workouts:.1f} workouts/week places trend weight near {p90.projected_weight_kg:.1f} kg "
+        f"({d90_delta:+.2f} kg from {starting_weight_kg:.1f} kg, ±{uncertainty_pct:.0f}% band). "
+        f"Protecting {proj_daily_deep_work:.1f}h/day of focus compounds to {cum_dw_90:.0f} total deep-work hours "
+        f"({dw_gain:+.1f}h vs. current baseline)."
+    )
 
     return SimulatorResponse(
         horizon_days=req.horizon_days,
@@ -298,9 +309,10 @@ def project_trajectory(
         day30_weight_kg=p30.projected_weight_kg,
         day90_weight_kg=p90.projected_weight_kg,
         day30_delta_kg=round(p30.projected_weight_kg - starting_weight_kg, 2),
-        day90_delta_kg=round(p90.projected_weight_kg - starting_weight_kg, 2),
+        day90_delta_kg=d90_delta,
         projected_daily_deep_work_hrs=round(proj_daily_deep_work, 2),
         projected_weekly_workouts=round(proj_weekly_workouts, 1),
         uncertainty_pct=uncertainty_pct,
+        future_note=future_note,
         points=points,
     )

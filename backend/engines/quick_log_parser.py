@@ -33,7 +33,7 @@ WEIGHT_RE = re.compile(
     re.IGNORECASE,
 )
 DURATION_RE = re.compile(
-    r"(\d+(?:\.\d+)?)\s*(min|mins|minute|minutes|hr|hrs|hour|hours)\b",
+    r"(\d+(?:\.\d+)?)\s*(min|mins|minute|minutes|hr|hrs|hour|hours|m|h)\b",
     re.IGNORECASE,
 )
 

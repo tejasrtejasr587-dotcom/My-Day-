@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS user_profile (
 CREATE TABLE IF NOT EXISTS life_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     dedup_key TEXT UNIQUE,
+    idempotency_key TEXT UNIQUE,
     start_time TEXT NOT NULL,
     end_time TEXT NOT NULL,
     duration_sec INTEGER NOT NULL,
@@ -226,6 +227,16 @@ class DatabaseManager:
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         with self.connection() as conn:
             conn.executescript(SCHEMA_SQL)
+            # Idempotent migration for existing DBs lacking life_events.idempotency_key
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(life_events)").fetchall()}
+            if "idempotency_key" not in cols:
+                conn.execute("ALTER TABLE life_events ADD COLUMN idempotency_key TEXT")
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_life_events_idempotency_key ON life_events(idempotency_key)"
+            )
+            conn.execute(
+                "UPDATE life_events SET idempotency_key = dedup_key WHERE idempotency_key IS NULL AND dedup_key IS NOT NULL"
+            )
             existing = conn.execute("SELECT id FROM user_profile WHERE id = 1").fetchone()
             if existing is None:
                 conn.execute(

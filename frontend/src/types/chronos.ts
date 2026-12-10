@@ -28,7 +28,8 @@ export interface UserProfile {
 
 export interface LifeEvent {
   id: number;
-  dedup_key: string | null;
+  dedup_key?: string | null;
+  idempotency_key?: string | null;
   start_time: string;
   end_time: string;
   duration_sec: number;
@@ -200,6 +201,7 @@ export interface SimulatorRequest {
   delta_workouts_week: number;
   delta_late_screen_min: number;
   delta_deep_work_min: number;
+  delta_bedtime_min?: number;
   workout_met?: number;
   workout_duration_min?: number;
 }
@@ -230,6 +232,7 @@ export interface SimulatorResponse {
   projected_daily_deep_work_hrs: number;
   projected_weekly_workouts: number;
   uncertainty_pct: number;
+  future_note: string;
   points: TrajectoryPoint[];
 }
 

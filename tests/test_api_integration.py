@@ -80,3 +80,66 @@ def test_full_api_lifecycle(tmp_path: Path) -> None:
         res_app = client.post(f"/api/v1/agent/approvals/{pending_id}/resolve", json={"decision": "approve"})
         assert res_app.status_code == 200
         assert res_app.json()["status"] == "executed"
+
+        # Stage 2 additions: health/ping, event create+patch, AI command router, X-MyDay-Token auth
+        ping = client.get("/api/v1/health/ping")
+        assert ping.status_code == 200
+        assert ping.json()["status"] == "ok"
+
+        ev_create = client.post(
+            "/api/v1/events",
+            json={
+                "idempotency_key": "zen_focus_1",
+                "start_time": "2026-12-06T09:00:00Z",
+                "end_time": "2026-12-06T09:45:00Z",
+                "source": "quick_log",
+                "category": "deep_work",
+                "label": "Zen Focus Sprint",
+                "cognitive_load": 2,
+            },
+        )
+        assert ev_create.status_code == 200
+        ev_id = ev_create.json()["id"]
+        ev_patch = client.patch(f"/api/v1/events/{ev_id}", json={"category": "college", "label": "Algorithms Lecture"})
+        assert ev_patch.status_code == 200
+        assert ev_patch.json()["category"] == "college"
+
+        for cmd, expected_type in [
+            ("/log 1 banana", "meal_activity"),
+            ("/simulate -300 kcal +1 workout", "trajectory_delta"),
+            ("/brief", "briefing"),
+            ("/focus 50 Deep Coding", "focus_launch"),
+            ("/rule if I use Instagram more than 25 min, ask me", "rule_diff"),
+        ]:
+            cmd_res = client.post("/api/v1/ai/command", json={"text": cmd})
+            assert cmd_res.status_code == 200
+            assert cmd_res.json()["ui_card_type"] == expected_type
+
+        # Verify X-MyDay-Token guard when configured
+        from backend.config import settings as app_settings
+
+        orig_tok = app_settings.myday_sync_token
+        app_settings.myday_sync_token = "secret-lan-token-123"
+        try:
+            unauth = client.post("/api/v1/ingest/mobile", json={"device_id": "android-1", "usage_events": []})
+            assert unauth.status_code == 401
+            authed = client.post(
+                "/api/v1/ingest/mobile",
+                headers={"X-MyDay-Token": "secret-lan-token-123"},
+                json={
+                    "device_id": "android-1",
+                    "usage_events": [
+                        {
+                            "package_name": "md.obsidian",
+                            "app_label": "Obsidian",
+                            "start_time": "2026-12-06T10:00:00Z",
+                            "end_time": "2026-12-06T10:30:00Z",
+                            "idempotency_key": "mob_idem_1",
+                        }
+                    ],
+                },
+            )
+            assert authed.status_code == 200
+            assert authed.json()["ingested_events"] == 1
+        finally:
+            app_settings.myday_sync_token = orig_tok

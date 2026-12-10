@@ -51,6 +51,7 @@ class UserProfileUpdate(BaseModel):
 class LifeEvent(BaseModel):
     id: int
     dedup_key: str | None = None
+    idempotency_key: str | None = None
     start_time: str
     end_time: str
     duration_sec: int
@@ -63,6 +64,7 @@ class LifeEvent(BaseModel):
 
 class LifeEventCreate(BaseModel):
     dedup_key: str | None = None
+    idempotency_key: str | None = None
     start_time: str
     end_time: str
     source: SourceType
@@ -70,6 +72,12 @@ class LifeEventCreate(BaseModel):
     label: str
     cognitive_load: int = Field(default=0, ge=-2, le=2)
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class LifeEventUpdate(BaseModel):
+    category: CategoryType | None = None
+    label: str | None = Field(default=None, min_length=1, max_length=200)
+    cognitive_load: int | None = Field(default=None, ge=-2, le=2)
 
 
 class ParsedFoodItem(BaseModel):
@@ -196,6 +204,7 @@ class MobileUsageEvent(BaseModel):
     start_time: str
     end_time: str
     category: CategoryType | None = None
+    idempotency_key: str | None = None
 
 
 class MobileHealthConnectPayload(BaseModel):
@@ -207,6 +216,7 @@ class MobileHealthConnectPayload(BaseModel):
     sleep_start: str | None = None
     sleep_end: str | None = None
     workouts: list[dict[str, Any]] = Field(default_factory=list)
+    idempotency_key: str | None = None
 
 
 class MobileIngestRequest(BaseModel):
@@ -246,6 +256,7 @@ class SimulatorRequest(BaseModel):
     delta_workouts_week: float = Field(default=0.0, ge=-5.0, le=7.0)
     delta_late_screen_min: float = Field(default=0.0, ge=-180.0, le=120.0)
     delta_deep_work_min: float = Field(default=0.0, ge=-180.0, le=240.0)
+    delta_bedtime_min: float = Field(default=0.0, ge=-120.0, le=120.0)
     workout_met: float = Field(default=6.0, ge=2.0, le=12.0)
     workout_duration_min: float = Field(default=45.0, ge=10.0, le=180.0)
 
@@ -276,6 +287,7 @@ class SimulatorResponse(BaseModel):
     projected_daily_deep_work_hrs: float
     projected_weekly_workouts: float
     uncertainty_pct: float
+    future_note: str = ""
     points: list[TrajectoryPoint]
 
 
@@ -328,7 +340,7 @@ class DashboardResponse(BaseModel):
 class HealthStatus(BaseModel):
     status: str
     app_name: str = "My-Day"
-    version: str = "0.1.0"
+    version: str = "0.2.0"
     python_version: str
     db_path: str
     timezone: str
@@ -344,6 +356,8 @@ class HealthPing(BaseModel):
     mode: str = "live"
     version: str = "0.2.0"
     app_name: str = "My-Day"
+    auth_required: bool = False
+    server_time_utc: str = ""
 
 
 # ---------- Phase 4: AI OS command routing & Generative UI cards ----------

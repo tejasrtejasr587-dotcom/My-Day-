@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     activitywatch_poll_seconds: int = 60
     screenpipe_url: str = "http://localhost:3030"
     agent_eval_interval_seconds: int = 300
+    myday_sync_token: str = ""
 
     llm_provider: str = "openai"  # openai | gemini | anthropic | ollama | custom | test
     llm_api_key: str = ""

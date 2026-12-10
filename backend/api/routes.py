@@ -3,22 +3,21 @@
 from __future__ import annotations
 
 import platform
+import secrets
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 
 from backend.config import settings
 from backend.db.repository import ChronosRepository
 from backend.engines.ai_command_router import route_ai_command
 from backend.engines.brief_narrator import generate_daily_brief
-from backend.engines.time_utils import format_utc_iso, get_zone, parse_utc_iso
+from backend.engines.time_utils import format_utc_iso, get_zone, parse_utc_iso, utc_to_local_date
 from backend.engines.trajectory_engine import compute_rolling_correlations, project_trajectory
 from backend.schemas.models import (
     AiCommandRequest,
     AiCommandResponse,
-    CategoryType,
     CorrelationsResponse,
     DashboardResponse,
     FocusSessionRequest,
@@ -29,6 +28,7 @@ from backend.schemas.models import (
     HealthStatus,
     LifeEvent,
     LifeEventCreate,
+    LifeEventUpdate,
     MobileIngestRequest,
     MobileIngestResponse,
     NutritionLog,
@@ -45,11 +45,6 @@ from backend.schemas.models import (
 from backend.telemetry.activitywatch_poller import ActivityWatchPoller
 
 router = APIRouter(prefix="/api/v1")
-
-
-class EventPatchRequest(BaseModel):
-    category: CategoryType | None = None
-    label: str | None = Field(default=None, max_length=200)
 
 
 def _get_repo(request: Request) -> ChronosRepository:
@@ -79,8 +74,15 @@ def health_check(request: Request) -> HealthStatus:
 
 @router.get("/health/ping", response_model=HealthPing)
 def health_ping() -> HealthPing:
-    """Sub-5 ms liveness probe driving the frontend Live/Sandbox mode switch."""
-    return HealthPing(status="ok", mode="live")
+    """Sub-5 ms liveness probe driving the frontend Live/Sandbox mode switch and mobile token status."""
+    return HealthPing(
+        status="ok",
+        mode="live",
+        version="0.2.0",
+        app_name="My-Day",
+        auth_required=bool((settings.myday_sync_token or "").strip()),
+        server_time_utc=format_utc_iso(datetime.now(timezone.utc)),
+    )
 
 
 @router.post("/ai/command", response_model=AiCommandResponse)
@@ -210,6 +212,29 @@ async def delete_nutrition_log(request: Request, log_id: int) -> dict[str, Any]:
     return {"deleted": True, "id": log_id}
 
 
+@router.post("/events", response_model=LifeEvent)
+async def create_event(request: Request, body: LifeEventCreate) -> LifeEvent:
+    repo = _get_repo(request)
+    profile = repo.get_profile()
+    async with repo.db.get_async_lock():
+        ev, _ = repo.create_life_event(body, ignore_duplicate=bool(body.idempotency_key or body.dedup_key))
+        if ev is None:
+            raise HTTPException(status_code=409, detail="Duplicate event idempotency key")
+        affected_day = utc_to_local_date(ev.start_time, profile.timezone)
+        repo.recompute_energy_for_date(affected_day)
+        return ev
+
+
+@router.patch("/events/{event_id}", response_model=LifeEvent)
+async def update_event(request: Request, event_id: int, body: LifeEventUpdate) -> LifeEvent:
+    repo = _get_repo(request)
+    async with repo.db.get_async_lock():
+        updated = repo.update_life_event(event_id, body)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Life event not found")
+    return updated
+
+
 @router.delete("/events/{event_id}")
 async def delete_event(request: Request, event_id: int) -> dict[str, Any]:
     repo = _get_repo(request)
@@ -218,17 +243,6 @@ async def delete_event(request: Request, event_id: int) -> dict[str, Any]:
     if not ok:
         raise HTTPException(status_code=404, detail="Life event not found")
     return {"deleted": True, "id": event_id}
-
-
-@router.patch("/events/{event_id}", response_model=LifeEvent)
-async def patch_event(request: Request, event_id: int, body: EventPatchRequest) -> LifeEvent:
-    """Re-tag or rename a timeline block (used by the Timeline inspector)."""
-    repo = _get_repo(request)
-    async with repo.db.get_async_lock():
-        updated = repo.update_life_event(event_id, category=body.category, label=body.label)
-    if updated is None:
-        raise HTTPException(status_code=404, detail="Life event not found")
-    return updated
 
 
 @router.post("/weights", response_model=WeightLog)
@@ -248,7 +262,15 @@ async def create_goal(request: Request, body: GoalCreate) -> Goal:
 
 
 @router.post("/ingest/mobile", response_model=MobileIngestResponse)
-async def ingest_mobile(request: Request, payload: MobileIngestRequest) -> MobileIngestResponse:
+async def ingest_mobile(
+    request: Request,
+    payload: MobileIngestRequest,
+    x_myday_token: str | None = Header(default=None, alias="X-MyDay-Token"),
+) -> MobileIngestResponse:
+    expected_token = (settings.myday_sync_token or "").strip()
+    if expected_token:
+        if not x_myday_token or not secrets.compare_digest(x_myday_token.strip(), expected_token):
+            raise HTTPException(status_code=401, detail="Invalid or missing X-MyDay-Token")
     repo = _get_repo(request)
     async with repo.db.get_async_lock():
         return repo.ingest_mobile_batch(payload)

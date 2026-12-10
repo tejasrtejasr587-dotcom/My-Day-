@@ -84,18 +84,17 @@ const liveApi = {
   },
 
   deleteNutritionLog(logId: number): Promise<{ deleted: boolean }> {
-    return requestJson<{ deleted: boolean }>(`/api/v1/nutrition/${logId}`, {
-      method: "DELETE",
-    });
+    return requestJson<{ deleted: boolean }>(`/api/v1/nutrition/${logId}`, { method: "DELETE" });
   },
 
   deleteEvent(eventId: number): Promise<{ deleted: boolean }> {
-    return requestJson<{ deleted: boolean }>(`/api/v1/events/${eventId}`, {
-      method: "DELETE",
-    });
+    return requestJson<{ deleted: boolean }>(`/api/v1/events/${eventId}`, { method: "DELETE" });
   },
 
-  updateEvent(eventId: number, patch: { category?: CategoryType; label?: string }): Promise<LifeEvent> {
+  updateEvent(
+    eventId: number,
+    patch: { category?: CategoryType; label?: string }
+  ): Promise<LifeEvent> {
     return requestJson<LifeEvent>(`/api/v1/events/${eventId}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
