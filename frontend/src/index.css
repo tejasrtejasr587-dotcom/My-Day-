@@ -2,27 +2,27 @@
 
 @layer base {
   :root {
-    --canvas: #f7f8fa;
-    --ink: #0f172a;
-    --ink-soft: #334155;
-    --muted: #64748b;
-    --faint: #94a3b8;
-    --hairline: rgba(15, 23, 42, 0.08);
-    --hairline-strong: rgba(15, 23, 42, 0.14);
+    /* Paper & Ink Ledger: warm paper canvas, deep ink, ledger-green accent. */
+    --canvas: #f7f4ee;
+    --ink: #20282b;
+    --ink-soft: #3c4a4f;
+    --muted: #55625f;
+    --faint: #66706c;
+    --hairline: rgba(32, 40, 43, 0.14);
+    --hairline-strong: rgba(32, 40, 43, 0.22);
 
-    --sage: #4f7a5f;
-    --sage-tint: #eef4ef;
-    --amber: #b77a1e;
-    --amber-tint: #fbf3e3;
-    --coral: #c05b4d;
-    --coral-tint: #fbedeb;
-    --indigo: #4f5bd5;
-    --indigo-tint: #eeeffb;
+    --ledger: #0e6e5c;
+    --ledger-ink: #0a5446;
+    --ledger-tint: #e9f1ed;
+    --amber: #9a6b12;
+    --amber-tint: #f9efdc;
+    --coral: #a8442f;
+    --coral-tint: #f9e9e3;
 
-    --elev-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.05);
-    --elev-2: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 26px -14px rgba(15, 23, 42, 0.22);
-    --elev-3: 0 2px 6px rgba(15, 23, 42, 0.05), 0 18px 42px -18px rgba(15, 23, 42, 0.28);
-    --radius-card: 18px;
+    --elev-1: 0 1px 2px rgba(32, 40, 43, 0.05), 0 1px 3px rgba(32, 40, 43, 0.06);
+    --elev-2: 0 1px 2px rgba(32, 40, 43, 0.05), 0 10px 26px -14px rgba(32, 40, 43, 0.24);
+    --elev-3: 0 2px 6px rgba(32, 40, 43, 0.06), 0 18px 42px -18px rgba(32, 40, 43, 0.3);
+    --radius-card: 6px;
   }
 
   html {
@@ -40,8 +40,7 @@
     margin: 0;
     background-color: var(--canvas);
     color: var(--ink);
-    font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
-      Roboto, sans-serif;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "ss01" 1, "cv01" 1;
@@ -50,7 +49,7 @@
   }
 
   ::selection {
-    background: rgba(79, 91, 213, 0.16);
+    background: rgba(14, 110, 92, 0.18);
     color: var(--ink);
   }
 
@@ -65,9 +64,9 @@
   }
 
   :focus-visible {
-    outline: 2px solid rgba(79, 91, 213, 0.55);
+    outline: 2px solid rgba(14, 110, 92, 0.6);
     outline-offset: 2px;
-    border-radius: 8px;
+    border-radius: 6px;
   }
 
   code,
@@ -79,35 +78,35 @@
 
 /* ---------- Circadian canvas: one variable on the root, no repaint storms ---------- */
 [data-canvas="morning"] {
-  --canvas: #faf9f6;
+  --canvas: #f9f6f0;
 }
 [data-canvas="midday"] {
-  --canvas: #f7f8fa;
+  --canvas: #f7f4ee;
 }
 [data-canvas="evening"] {
-  --canvas: #f8f5f0;
+  --canvas: #f6f1e7;
 }
 [data-canvas="latenight"] {
-  --canvas: #efece6;
+  --canvas: #efe9dd;
 }
 [data-canvas="crisp"] {
-  --canvas: #f7f8fa;
+  --canvas: #f7f4ee;
 }
 [data-canvas="warm"] {
-  --canvas: #f8f5f0;
+  --canvas: #f6f1e7;
 }
 
 /* ---------- Primitives ---------- */
 .os-card {
-  background: #ffffff;
+  background: #fffdf8;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
   box-shadow: var(--elev-1);
 }
 
 .os-card-quiet {
-  background: rgba(255, 255, 255, 0.62);
-  border: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(255, 253, 248, 0.62);
+  border: 1px solid rgba(32, 40, 43, 0.1);
   border-radius: var(--radius-card);
 }
 
@@ -133,23 +132,40 @@
   color: var(--faint);
 }
 
+/* Editorial ledger display: serif headlines, tight ink leading. */
+.display {
+  font-family: "Newsreader", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: #141b1d;
+}
+
+.eyebrow {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ledger);
+}
+
 /* The only two translucent surfaces in the OS. */
 .glass {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(252, 250, 244, 0.78);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(18px) saturate(150%);
-  border: 1px solid rgba(15, 23, 42, 0.07);
+  border: 1px solid rgba(32, 40, 43, 0.1);
 }
 
 @supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
   .glass {
-    background: rgba(255, 255, 255, 0.97);
+    background: rgba(252, 250, 244, 0.98);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .glass {
-    background: #ffffff;
+    background: #fffdf8;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -164,14 +180,14 @@
 
 .thin-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(15, 23, 42, 0.18) transparent;
+  scrollbar-color: rgba(32, 40, 43, 0.22) transparent;
 }
 .thin-scrollbar::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 .thin-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.16);
+  background: rgba(32, 40, 43, 0.2);
   border-radius: 999px;
 }
 
@@ -187,12 +203,12 @@ input[type="range"].os-range {
 input[type="range"].os-range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.1);
+  background: rgba(32, 40, 43, 0.14);
 }
 input[type="range"].os-range::-moz-range-track {
   height: 4px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.1);
+  background: rgba(32, 40, 43, 0.14);
 }
 input[type="range"].os-range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -201,9 +217,9 @@ input[type="range"].os-range::-webkit-slider-thumb {
   width: 16px;
   margin-top: -6px;
   border-radius: 999px;
-  background: #ffffff;
-  border: 1.5px solid rgba(15, 23, 42, 0.22);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+  background: #fffdf8;
+  border: 1.5px solid rgba(32, 40, 43, 0.28);
+  box-shadow: 0 1px 3px rgba(32, 40, 43, 0.24);
   transition: transform 140ms ease;
 }
 input[type="range"].os-range:active::-webkit-slider-thumb {
@@ -213,9 +229,9 @@ input[type="range"].os-range::-moz-range-thumb {
   height: 16px;
   width: 16px;
   border-radius: 999px;
-  background: #ffffff;
-  border: 1.5px solid rgba(15, 23, 42, 0.22);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+  background: #fffdf8;
+  border: 1.5px solid rgba(32, 40, 43, 0.28);
+  box-shadow: 0 1px 3px rgba(32, 40, 43, 0.24);
 }
 
 /* ---------- Motion: GPU-only, and off when the user asks ---------- */

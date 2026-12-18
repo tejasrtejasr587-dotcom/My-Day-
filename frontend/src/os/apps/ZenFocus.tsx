@@ -212,7 +212,7 @@ export function ZenFocus({
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-6 pb-16">
-        <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">Active goal</p>
+        <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#66706C]">Active goal</p>
         <h2 className="mt-1 max-w-xl text-center text-[17px] font-semibold tracking-tight text-[#0F172A]">
           {goalTitle}
         </h2>
@@ -237,7 +237,7 @@ export function ZenFocus({
             <span className="mono text-[52px] font-semibold leading-none tracking-tight text-[#0F172A]">
               {mm}:{ss}
             </span>
-            <span className="mt-2 text-[11px] text-[#94A3B8]">
+            <span className="mt-2 text-[11px] text-[#66706C]">
               {remaining === 0 ? "Session complete" : running ? "Protecting this block" : "Paused"}
             </span>
           </div>
@@ -273,7 +273,7 @@ export function ZenFocus({
           </button>
         </div>
 
-        <p className="mt-5 max-w-md text-center text-[11px] leading-relaxed text-[#94A3B8]">
+        <p className="mt-5 max-w-md text-center text-[11px] leading-relaxed text-[#66706C]">
           {distractionMinutes > 0
             ? `${Math.round(distractionMinutes)}m of distraction logged earlier today — this block is the counterweight.`
             : "No distraction drift logged so far today. Keep the surface quiet."}{" "}

@@ -9,6 +9,7 @@ from typing import Any
 from backend.agent.config_loader import ConfigLoader, SkillDefinition
 from backend.engines.time_utils import format_utc_iso, get_zone
 from backend.schemas.models import LifeEventCreate
+from backend.security import redact_obj, redact_secrets
 
 
 class AutonomyGatekeeper:
@@ -254,6 +255,8 @@ class AutonomyGatekeeper:
         now_utc = datetime.now(timezone.utc)
         local_date = now_utc.astimezone(tz).date().isoformat()
         now_iso = format_utc_iso(now_utc)
+        safe_tool_calls = redact_obj(list(tool_calls))
+        safe_details = redact_secrets(details) or ""
         with self.repo.db.connection() as conn:
             cur = conn.execute(
                 """
@@ -264,16 +267,16 @@ class AutonomyGatekeeper:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    trigger_id,
+                    redact_secrets(trigger_id) or trigger_id,
                     trigger_source,
                     skill_name,
                     autonomy_level,
                     model_provider,
                     model_name,
-                    json.dumps(tool_calls),
+                    json.dumps(safe_tool_calls),
                     decision,
                     token_estimate,
-                    details[:1000],
+                    safe_details[:1000],
                     local_date,
                     now_iso,
                 ),

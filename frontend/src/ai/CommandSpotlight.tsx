@@ -158,7 +158,7 @@ export function CommandSpotlight({
     >
       <div className="w-[min(96vw,660px)] overflow-hidden rounded-[22px] border border-[var(--hairline)] bg-white shadow-[var(--elev-3)]">
         <div className="flex items-center gap-2 border-b border-[var(--hairline)] px-3.5 py-3">
-          <Search className="h-4 w-4 shrink-0 text-[#94A3B8]" />
+          <Search className="h-4 w-4 shrink-0 text-[#66706C]" />
           <input
             ref={inputRef}
             value={text}
@@ -169,7 +169,7 @@ export function CommandSpotlight({
             }}
             placeholder="Ask My-Day or type /log, /simulate, /brief, /focus, /rule…"
             aria-label="AI command"
-            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-[#0F172A] outline-none placeholder:text-[#94A3B8]"
+            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-[#0F172A] outline-none placeholder:text-[#66706C]"
           />
           <button
             type="button"
@@ -178,27 +178,27 @@ export function CommandSpotlight({
             title={listening ? "Listening…" : "Voice input"}
             className={`shrink-0 cursor-pointer rounded-lg border p-1.5 transition ${
               listening
-                ? "border-[#F3D6D1] bg-[#FBEDEB] text-[#C05B4D]"
-                : "border-[var(--hairline)] text-[#64748B] hover:bg-[#F8FAFC]"
+                ? "border-[#F3D6D1] bg-[#FBEDEB] text-[#9A3A28]"
+                : "border-[var(--hairline)] text-[#55625F] hover:bg-[#F8FAFC]"
             }`}
           >
             {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
           </button>
-          <kbd className="mono hidden shrink-0 rounded border border-[var(--hairline)] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] text-[#64748B] sm:block">
+          <kbd className="mono hidden shrink-0 rounded border border-[var(--hairline)] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] text-[#55625F] sm:block">
             esc
           </kbd>
         </div>
 
         <div className="max-h-[62vh] overflow-y-auto thin-scrollbar px-3.5 py-3">
           {busy && (
-            <div className="flex items-center gap-2 text-[12px] text-[#64748B]">
+            <div className="flex items-center gap-2 text-[12px] text-[#55625F]">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Routing through the deterministic engines…
             </div>
           )}
 
           {error && !busy && (
-            <div className="rounded-lg border border-[#F3D6D1] bg-[#FBEDEB] px-2.5 py-2 text-[11.5px] text-[#C05B4D]">
+            <div className="rounded-lg border border-[#F3D6D1] bg-[#FBEDEB] px-2.5 py-2 text-[11.5px] text-[#9A3A28]">
               {error}
             </div>
           )}
@@ -326,10 +326,10 @@ export function CommandSpotlight({
         </div>
 
         <div className="flex items-center justify-between border-t border-[var(--hairline)] bg-[#FCFCFD] px-3.5 py-1.5">
-          <span className="flex items-center gap-1 text-[10px] text-[#94A3B8]">
+          <span className="flex items-center gap-1 text-[10px] text-[#66706C]">
             <Command className="h-2.5 w-2.5" />K to open · Enter to run
           </span>
-          <span className="flex items-center gap-1 text-[10px] text-[#94A3B8]">
+          <span className="flex items-center gap-1 text-[10px] text-[#66706C]">
             deterministic first · LLM only rephrases
             <CornerDownLeft className="h-2.5 w-2.5" />
           </span>

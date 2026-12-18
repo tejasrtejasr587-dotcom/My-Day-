@@ -86,13 +86,13 @@ export function MealActivityCard({
           <span className="ui-label flex items-center gap-1.5">
             <Sparkles className="h-3 w-3 text-[#4F5BD5]" /> Generative meal & activity card
           </span>
-          <p className="mt-0.5 text-[11px] text-[#64748B]">
+          <p className="mt-0.5 text-[11px] text-[#55625F]">
             {card.meal_type} · grounded in IFCT 2017 / USDA FoodData Central
           </p>
         </div>
         <div className="text-right">
-          <p className="mono text-[16px] font-semibold text-[#B77A1E]">{nf.format(totals.kcal)}</p>
-          <p className="text-[9.5px] text-[#94A3B8]">kcal</p>
+          <p className="mono text-[16px] font-semibold text-[#7A5A0E]">{nf.format(totals.kcal)}</p>
+          <p className="text-[9.5px] text-[#66706C]">kcal</p>
         </div>
       </div>
 
@@ -104,7 +104,7 @@ export function MealActivityCard({
           >
             <div className="min-w-0">
               <p className="truncate text-[11.5px] font-medium text-[#0F172A]">{it.matched_name}</p>
-              <p className="text-[9.5px] text-[#94A3B8]">
+              <p className="text-[9.5px] text-[#66706C]">
                 {Math.round(it.scaledKcal)} kcal · P {it.scaledProtein.toFixed(0)} · C {it.scaledCarbs.toFixed(0)} · F{" "}
                 {it.scaledFat.toFixed(0)} · {it.confidence_label}
               </p>
@@ -139,7 +139,7 @@ export function MealActivityCard({
           {card.workouts.map((w) => (
             <div
               key={w.label}
-              className="flex items-center justify-between rounded-lg border border-[#F0E0C2] bg-[#FBF3E3] px-2 py-1.5 text-[10.5px] text-[#B77A1E]"
+              className="flex items-center justify-between rounded-lg border border-[#F0E0C2] bg-[#FBF3E3] px-2 py-1.5 text-[10.5px] text-[#7A5A0E]"
             >
               <span className="font-medium">{w.label}</span>
               <span className="mono">−{w.net_kcal} net kcal</span>
@@ -149,7 +149,7 @@ export function MealActivityCard({
       )}
 
       <div className="mt-2 flex items-center justify-between gap-2">
-        <p className="text-[10px] text-[#94A3B8]">
+        <p className="text-[10px] text-[#66706C]">
           P {totals.protein.toFixed(0)}g · C {totals.carbs.toFixed(0)}g · F {totals.fat.toFixed(0)}g
         </p>
         <button
@@ -202,7 +202,7 @@ export function TrajectoryDeltaCard({
         <div className="rounded-lg bg-[#FBFBFD] px-2 py-1.5">
           <span className="ui-label">Deep work</span>
           <p className="mono text-[12.5px] font-semibold text-[#0F172A]">+{Math.round(card.deep_work_gain_hrs)}h</p>
-          <p className="text-[9.5px] text-[#94A3B8]">
+          <p className="text-[9.5px] text-[#66706C]">
             {card.projected_goal_date ? `goal ${card.projected_goal_date.slice(5)}` : "goal > 90d"}
           </p>
         </div>
@@ -279,7 +279,7 @@ export function FocusLaunchCard({
       <div className="mt-1 flex items-center justify-between gap-2">
         <div>
           <p className="mono text-[17px] font-semibold text-[#0F172A]">{card.duration_min}m</p>
-          <p className="text-[10.5px] text-[#64748B]">{card.label}</p>
+          <p className="text-[10.5px] text-[#55625F]">{card.label}</p>
         </div>
         <button
           type="button"
@@ -330,7 +330,7 @@ export function RuleDiffCard({
           <span className="ui-label flex items-center gap-1.5">
             <Target className="h-3 w-3 text-[#4F5BD5]" /> Proposed RULES.yaml diff
           </span>
-          <p className="mt-0.5 text-[11px] text-[#64748B]">
+          <p className="mt-0.5 text-[11px] text-[#55625F]">
             {card.rule.name} · {card.rule.autonomy === "L2_APPROVE" ? "L2 Ask Me" : "L1 Notify"}
           </p>
         </div>
@@ -352,8 +352,8 @@ export function RuleDiffCard({
               line.type === "add"
                 ? "text-[#4F7A5F]"
                 : line.type === "remove"
-                  ? "text-[#C05B4D]"
-                  : "text-[#94A3B8]"
+                  ? "text-[#9A3A28]"
+                  : "text-[#66706C]"
             }
           >
             {line.type === "add" ? "+ " : line.type === "remove" ? "− " : "  "}
@@ -362,7 +362,7 @@ export function RuleDiffCard({
         ))}
       </pre>
       {status === "error" && (
-        <p className="mt-1 text-[10px] text-[#C05B4D]">Could not save — start the local backend to persist rules.</p>
+        <p className="mt-1 text-[10px] text-[#9A3A28]">Could not save — start the local backend to persist rules.</p>
       )}
     </Shell>
   );

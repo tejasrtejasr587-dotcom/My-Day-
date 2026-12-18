@@ -70,6 +70,15 @@ if (-not (Test-Path $NodeModules)) {
 }
 
 $BindHost = if ($LanSync) { "0.0.0.0" } else { "127.0.0.1" }
+if ($LanSync) {
+    if (-not $env:MYDAY_SYNC_TOKEN) {
+        Write-Host "LAN Sync requires MYDAY_SYNC_TOKEN (fail-closed binding on $BindHost)." -ForegroundColor Red
+        Write-Host 'Set it first, e.g.: $env:MYDAY_SYNC_TOKEN = "<long random token>"' -ForegroundColor Yellow
+        exit 1
+    }
+    $env:VITE_MYDAY_SYNC_TOKEN = $env:MYDAY_SYNC_TOKEN
+}
+$env:MYDAY_BIND_HOST = $BindHost
 Write-Host "[5/5] Launching FastAPI ($BindHost`:8000) and Vite (localhost:5173)..." -ForegroundColor Cyan
 
 if ($LanSync) {
@@ -79,6 +88,7 @@ if ($LanSync) {
     if ($lanIp) {
         Write-Host "  Android Companion LAN Sync URL: http://$lanIp`:8000" -ForegroundColor Magenta
     }
+    Write-Host "  LAN token auth: enabled (X-MyDay-Token header required)." -ForegroundColor Magenta
 }
 
 $beProc = Start-Process -FilePath $VenvPy -ArgumentList "-m", "uvicorn", "backend.main:app", "--host", $BindHost, "--port", "8000" -PassThru -NoNewWindow

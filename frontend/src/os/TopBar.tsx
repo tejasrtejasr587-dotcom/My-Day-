@@ -114,9 +114,9 @@ export function TopBar({
 
         <span className="mono hidden items-baseline gap-1 text-[12px] text-[#475569] sm:flex">
           {nf.format(intake)}
-          <span className="text-[#94A3B8]">/</span>
-          <span className="text-[#64748B]">{nf.format(burn)}</span>
-          <span className="text-[10px] text-[#94A3B8]">kcal</span>
+          <span className="text-[#55625F]">/</span>
+          <span className="text-[#55625F]">{nf.format(burn)}</span>
+          <span className="text-[10px] text-[#55625F]">kcal</span>
         </span>
 
         <span className="hidden h-1.5 w-11 overflow-hidden rounded-full bg-[#0F172A]/8 md:block">
@@ -129,13 +129,13 @@ export function TopBar({
         </span>
 
         {pending.length > 0 && (
-          <span className="mono rounded-full bg-[#FBEDEB] px-1.5 py-0.5 text-[10px] font-semibold text-[#C05B4D]">
+          <span className="mono rounded-full bg-[#FBEDEB] px-1.5 py-0.5 text-[10px] font-semibold text-[#9A3A28]">
             {pending.length}
           </span>
         )}
 
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[#94A3B8] transition-transform duration-200 ${
+          className={`h-3.5 w-3.5 shrink-0 text-[#55625F] transition-transform duration-200 ${
             expanded ? "rotate-180" : ""
           }`}
         />
@@ -154,7 +154,7 @@ export function TopBar({
             <div className="w-full border-t border-[var(--hairline)] px-4 pb-3.5 pt-3 lg:w-[420px]">
               <div className="flex items-center justify-between">
                 <span className="ui-label">AI Morning Briefing</span>
-                <span className="mono text-[10px] text-[#94A3B8]">
+                <span className="mono text-[10px] text-[#55625F]">
                   {isLive ? "grounded · local" : "sandbox data"}
                 </span>
               </div>
@@ -162,7 +162,7 @@ export function TopBar({
               <p className="mt-1.5 text-[13px] font-semibold leading-snug text-[#0F172A]">
                 {dashboard?.brief.headline ?? "Waiting for the deterministic engines…"}
               </p>
-              <p className="mt-1 text-[12px] leading-relaxed text-[#64748B] line-clamp-2">
+              <p className="mt-1 text-[12px] leading-relaxed text-[#55625F] line-clamp-2">
                 {dashboard?.brief.bullets[0] ??
                   "Start the FastAPI backend on port 8000 to stream live daylight and energy metrics."}
               </p>
@@ -185,7 +185,7 @@ export function TopBar({
                   </span>
                   <span>
                     Protein{" "}
-                    <b className="mono font-semibold text-[#B77A1E]">
+                    <b className="mono font-semibold text-[#7A5A0E]">
                       {Math.round((hud.protein_g / Math.max(hud.target_protein_g, 1)) * 100)}%
                     </b>
                   </span>
@@ -201,7 +201,7 @@ export function TopBar({
                       className="rounded-xl border border-[var(--hairline)] bg-white/80 px-2.5 py-2"
                     >
                       <p className="text-[12px] font-medium leading-snug text-[#0F172A]">{a.summary}</p>
-                      <p className="mt-0.5 line-clamp-1 text-[11px] text-[#64748B]">{a.reasoning}</p>
+                      <p className="mt-0.5 line-clamp-1 text-[11px] text-[#55625F]">{a.reasoning}</p>
                       <div className="mt-1.5 flex gap-1.5">
                         <button
                           type="button"
@@ -217,7 +217,7 @@ export function TopBar({
                         >
                           <X className="h-3 w-3" /> Reject
                         </button>
-                        <span className="ml-auto self-center text-[10px] uppercase tracking-wide text-[#94A3B8]">
+                        <span className="ml-auto self-center text-[10px] uppercase tracking-wide text-[#55625F]">
                           {a.skill_name}
                         </span>
                       </div>
@@ -235,7 +235,7 @@ export function TopBar({
               >
                 <span className="flex items-center gap-2 text-[12px] font-medium text-[#0F172A]">
                   {paused ? (
-                    <ShieldOff className="h-3.5 w-3.5 text-[#C05B4D]" />
+                    <ShieldOff className="h-3.5 w-3.5 text-[#9A3A28]" />
                   ) : (
                     <ShieldCheck className="h-3.5 w-3.5 text-[#4F7A5F]" />
                   )}
@@ -274,7 +274,7 @@ export function TopBar({
                 <span className="truncate text-[13px] font-semibold tracking-tight text-[#0F172A]">
                   My-Day OS
                 </span>
-                <span className="hidden truncate text-[11.5px] text-[#94A3B8] sm:inline">/ {workspace}</span>
+                <span className="hidden truncate text-[11.5px] text-[#55625F] sm:inline">/ {workspace}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span
@@ -293,7 +293,7 @@ export function TopBar({
                   <span className="hidden sm:inline">{isLive ? "Local Sync Active" : "Web Sandbox Mode"}</span>
                 </span>
                 <span className="hidden h-2.5 w-px bg-[var(--hairline-strong)] md:block" />
-                <span className="hidden items-center gap-1 text-[10px] font-medium text-[#64748B] md:inline-flex">
+                <span className="hidden items-center gap-1 text-[10px] font-medium text-[#55625F] md:inline-flex">
                   <PeriodIcon className="h-3 w-3" />
                   {periodLabel}
                 </span>
@@ -312,9 +312,9 @@ export function TopBar({
               className="hidden cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--hairline-strong)] bg-white px-2.5 py-1.5 text-[11.5px] font-medium text-[#475569] transition hover:bg-[#F8FAFC] md:inline-flex"
               title="Open the AI Spotlight (Ctrl+K)"
             >
-              <Search className="h-3.5 w-3.5 text-[#94A3B8]" />
+              <Search className="h-3.5 w-3.5 text-[#55625F]" />
               <span className="hidden lg:inline">Ask My-Day</span>
-              <kbd className="mono ml-0.5 rounded border border-[var(--hairline)] bg-[#F8FAFC] px-1 py-px text-[10px] text-[#64748B]">
+              <kbd className="mono ml-0.5 rounded border border-[var(--hairline)] bg-[#F8FAFC] px-1 py-px text-[10px] text-[#55625F]">
                 <Command className="mr-0.5 inline h-2.5 w-2.5" />K
               </kbd>
             </button>

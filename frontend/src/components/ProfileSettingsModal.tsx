@@ -7,9 +7,10 @@ interface Props {
   profile: UserProfile;
   onClose: () => void;
   onSaved: () => Promise<void>;
+  children?: React.ReactNode;
 }
 
-export function ProfileSettingsModal({ profile, onClose, onSaved }: Props) {
+export function ProfileSettingsModal({ profile, onClose, onSaved, children }: Props) {
   const [form, setForm] = useState({
     age: profile.age,
     sex: profile.sex as Sex,
@@ -180,6 +181,7 @@ export function ProfileSettingsModal({ profile, onClose, onSaved }: Props) {
             </button>
           </div>
         </form>
+        {children}
       </div>
     </div>
   );

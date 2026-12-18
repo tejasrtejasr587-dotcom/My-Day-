@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import platform
-import secrets
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -15,6 +14,7 @@ from backend.engines.ai_command_router import route_ai_command
 from backend.engines.brief_narrator import generate_daily_brief
 from backend.engines.time_utils import format_utc_iso, get_zone, parse_utc_iso, utc_to_local_date
 from backend.engines.trajectory_engine import compute_rolling_correlations, project_trajectory
+from backend.security import configured_sync_token, is_lan_exposed, tokens_match
 from backend.schemas.models import (
     AiCommandRequest,
     AiCommandResponse,
@@ -73,14 +73,14 @@ def health_check(request: Request) -> HealthStatus:
 
 
 @router.get("/health/ping", response_model=HealthPing)
-def health_ping() -> HealthPing:
+def health_ping(request: Request) -> HealthPing:
     """Sub-5 ms liveness probe driving the frontend Live/Sandbox mode switch and mobile token status."""
     return HealthPing(
         status="ok",
         mode="live",
         version="0.2.0",
         app_name="My-Day",
-        auth_required=bool((settings.myday_sync_token or "").strip()),
+        auth_required=bool(configured_sync_token()) or is_lan_exposed(request),
         server_time_utc=format_utc_iso(datetime.now(timezone.utc)),
     )
 
@@ -267,10 +267,9 @@ async def ingest_mobile(
     payload: MobileIngestRequest,
     x_myday_token: str | None = Header(default=None, alias="X-MyDay-Token"),
 ) -> MobileIngestResponse:
-    expected_token = (settings.myday_sync_token or "").strip()
-    if expected_token:
-        if not x_myday_token or not secrets.compare_digest(x_myday_token.strip(), expected_token):
-            raise HTTPException(status_code=401, detail="Invalid or missing X-MyDay-Token")
+    expected_token = configured_sync_token()
+    if expected_token and not tokens_match(x_myday_token, expected_token):
+        raise HTTPException(status_code=401, detail="Invalid or missing X-MyDay-Token")
     repo = _get_repo(request)
     async with repo.db.get_async_lock():
         return repo.ingest_mobile_batch(payload)

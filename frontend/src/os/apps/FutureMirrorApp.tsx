@@ -183,7 +183,7 @@ export function FutureMirrorApp({
             <span className="ui-label flex items-center gap-1.5">
               <Compass className="h-3 w-3" /> What-if controls
             </span>
-            <p className="mt-0.5 text-[11.5px] text-[#64748B]">
+            <p className="mt-0.5 text-[11.5px] text-[#55625F]">
               Deterministic day-by-day model · no LLM arithmetic
             </p>
           </div>
@@ -276,7 +276,7 @@ export function FutureMirrorApp({
               <span className="ui-label flex items-center gap-1.5">
                 <TrendingDown className="h-3 w-3 text-[#4F7A5F]" /> 90-day life projection
               </span>
-              <p className="mt-0.5 text-[11.5px] text-[#64748B]">
+              <p className="mt-0.5 text-[11.5px] text-[#55625F]">
                 Body weight with ±{sim?.uncertainty_pct ?? 10}% confidence band · baseline dashed
               </p>
             </div>
@@ -304,14 +304,14 @@ export function FutureMirrorApp({
                 <CartesianGrid stroke="rgba(15,23,42,0.06)" vertical={false} />
                 <XAxis
                   dataKey="day"
-                  tick={{ fontSize: 9.5, fill: "#94A3B8" }}
+                  tick={{ fontSize: 9.5, fill: "#66706C" }}
                   tickLine={false}
                   axisLine={{ stroke: "rgba(15,23,42,0.08)" }}
                   ticks={[1, 30, 60, 90]}
                 />
                 <YAxis
                   domain={["dataMin - 0.6", "dataMax + 0.6"]}
-                  tick={{ fontSize: 9.5, fill: "#94A3B8" }}
+                  tick={{ fontSize: 9.5, fill: "#66706C" }}
                   tickLine={false}
                   axisLine={false}
                   width={44}
@@ -364,7 +364,7 @@ export function FutureMirrorApp({
                 ? new Date(goalDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
                 : "Beyond 90d"}
             </p>
-            <p className="text-[10px] text-[#94A3B8]">target {target.toFixed(1)} kg</p>
+            <p className="text-[10px] text-[#66706C]">target {target.toFixed(1)} kg</p>
           </div>
           <div className="os-card px-3.5 py-2.5">
             <span className="ui-label flex items-center gap-1">
@@ -374,14 +374,14 @@ export function FutureMirrorApp({
               {(sim?.day90_delta_kg ?? 0) >= 0 ? "+" : "−"}
               {Math.abs(sim?.day90_delta_kg ?? 0).toFixed(1)} kg
             </p>
-            <p className="text-[10px] text-[#94A3B8]">vs {(sim?.starting_weight_kg ?? 0).toFixed(1)} kg today</p>
+            <p className="text-[10px] text-[#66706C]">vs {(sim?.starting_weight_kg ?? 0).toFixed(1)} kg today</p>
           </div>
           <div className="os-card px-3.5 py-2.5">
             <span className="ui-label flex items-center gap-1">
               <Sparkles className="h-3 w-3" /> Deep work banked
             </span>
             <p className="mono text-[14px] font-semibold text-[#4F5BD5]">+{Math.round(deepGain)}h</p>
-            <p className="text-[10px] text-[#94A3B8]">
+            <p className="text-[10px] text-[#66706C]">
               {(sim?.projected_daily_deep_work_hrs ?? 0).toFixed(1)}h/day projected
             </p>
           </div>
@@ -403,15 +403,15 @@ export function FutureMirrorApp({
                 <div key={ins.id} className="rounded-xl border border-[var(--hairline)] bg-[#FBFBFD] p-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-[11.5px] font-semibold leading-snug text-[#0F172A]">{ins.title}</p>
-                    <span className="shrink-0 rounded-full border border-[var(--hairline)] px-1.5 py-0.5 text-[9px] font-medium text-[#64748B]">
+                    <span className="shrink-0 rounded-full border border-[var(--hairline)] px-1.5 py-0.5 text-[9px] font-medium text-[#55625F]">
                       {ins.strength_label}
                     </span>
                   </div>
-                  <p className="mono mt-1 text-[10.5px] text-[#64748B]">
+                  <p className="mono mt-1 text-[10.5px] text-[#55625F]">
                     r {ins.pearson_r === null ? "—" : ins.pearson_r.toFixed(2)} · ρ{" "}
                     {ins.spearman_rho === null ? "—" : ins.spearman_rho.toFixed(2)} · n {ins.sample_size}
                   </p>
-                  <p className="mt-1 text-[10.5px] leading-relaxed text-[#94A3B8]">{ins.interpretation}</p>
+                  <p className="mt-1 text-[10.5px] leading-relaxed text-[#66706C]">{ins.interpretation}</p>
                 </div>
               ))}
             </div>

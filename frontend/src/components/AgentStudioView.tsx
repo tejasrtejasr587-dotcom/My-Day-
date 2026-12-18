@@ -58,6 +58,7 @@ export function AgentStudioView({ onInboxChanged }: { onInboxChanged: () => Prom
     base_url: "https://api.openai.com/v1",
     api_key: "",
   });
+  const [clearApiKey, setClearApiKey] = useState(false);
 
   // Rules & Skills state
   const [rules, setRules] = useState<RulesConfig | null>(null);
@@ -121,11 +122,13 @@ export function AgentStudioView({ onInboxChanged }: { onInboxChanged: () => Prom
   };
 
   const handleSaveBrain = async () => {
-    await Promise.all([
+    const [, , savedModel] = await Promise.all([
       api.saveUserMd(userMd),
       api.saveMemoryMd(memoryMd),
-      api.saveModelConfig(modelCfg),
+      api.saveModelConfig({ ...modelCfg, clear_api_key: clearApiKey }),
     ]);
+    setModelCfg(savedModel);
+    setClearApiKey(false);
     showToast("Saved USER.md, MEMORY.md & Model configuration");
   };
 
@@ -519,11 +522,38 @@ export function AgentStudioView({ onInboxChanged }: { onInboxChanged: () => Prom
                 <input
                   type="password"
                   value={modelCfg.api_key}
-                  onChange={(e) => setModelCfg({ ...modelCfg, api_key: e.target.value })}
-                  placeholder="Optional (leave blank for offline/Ollama)"
+                  onChange={(e) => {
+                    setClearApiKey(false);
+                    setModelCfg({ ...modelCfg, api_key: e.target.value });
+                  }}
+                  placeholder={
+                    modelCfg.has_api_key
+                      ? `Stored ${modelCfg.api_key_masked} — type a new key to replace`
+                      : "Optional (leave blank for offline/Ollama)"
+                  }
                   className="w-full rounded-lg border border-black/15 px-3 py-2"
                 />
+                {modelCfg.has_api_key && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModelCfg({ ...modelCfg, api_key: "" });
+                      setClearApiKey((prev) => !prev);
+                    }}
+                    className="text-xs font-medium text-[#0071E3] hover:underline cursor-pointer"
+                  >
+                    {clearApiKey ? "Keep stored key on save" : "Clear stored key on save"}
+                  </button>
+                )}
               </label>
+
+              <p className="rounded-lg bg-[#E9F1ED] border border-[#0E6E5C]/25 px-3 py-2 text-[11.5px] leading-relaxed text-[#0A5446]">
+                Your key is masked on screen and stored only in this browser's vault —
+                the website never sends it anywhere. Live third-party LLM calls are
+                blocked here by the Content-Security-Policy and run exclusively through
+                the Local Desktop Bridge. The deterministic commands (/log, /simulate,
+                /brief, /focus, /rule) work immediately with zero API key.
+              </p>
             </div>
           </div>
 

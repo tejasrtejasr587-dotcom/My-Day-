@@ -2,18 +2,19 @@
 data/*.db
 data/*.db-wal
 data/*.db-shm
-*.db
-*.db-wal
-*.db-shm
+*.db*
 *.sqlite*
 
 # Secrets & environment config
-.env
-.env.local
+.env*
+!.env.example
 *.key
 
 # Personal agent config overrides & interaction logs (templates tracked in config.templates/)
 config/
+config/USER.md
+config/MEMORY.md
+config/mcp_servers.json
 .vibelog/
 
 # Python environments & caches

@@ -44,6 +44,7 @@ import type {
 } from "../types/chronos";
 import {
   buildBrief,
+  addDays,
   buildDay,
   buildFoodItem,
   buildHud,
@@ -274,11 +275,39 @@ const MCP_SERVERS: McpServerConfig[] = [
   },
 ];
 
-const state = {
+/**
+ * The mutable sandbox state. Kept in one object so the browser vault can snapshot it
+ * to IndexedDB and hydrate it back without touching individual mutation sites.
+ */
+export interface SandboxState {
+  profile: UserProfile;
+  days: Map<string, SandboxDay>;
+  weights: WeightLog[];
+  goals: Goal[];
+  privacy: PrivacyConfig;
+  collectors: CollectorStatus[];
+  rules: RulesConfig;
+  userMd: string;
+  memoryMd: string;
+  model: AgentModelConfig;
+  mcpServers: McpServerConfig[];
+  skills: SkillDefinition[];
+  notifications: AgentNotification[];
+  approvals: AgentApproval[];
+  audit: AgentAuditEntry[];
+  nextId: number;
+}
+
+export type VaultSnapshot = Omit<SandboxState, "days"> & {
+  days: Map<string, SandboxDay>;
+};
+
+let sampleLoaded = false;
+
+const state: SandboxState = {
   profile: { ...PROFILE } as UserProfile,
   days: new Map<string, SandboxDay>(),
-  weights: [] as WeightLog[],
-  goals: GOALS.map((g) => ({ ...g })) as Goal[],
+  weights: [] as WeightLog[],  goals: GOALS.map((g) => ({ ...g })) as Goal[],
   privacy: { ...RULES.privacy! } as PrivacyConfig,
   collectors: COLLECTORS.map((c) => ({ ...c })),
   rules: RULES,
@@ -293,7 +322,77 @@ const state = {
   nextId: 90_000,
 };
 
-state.weights = buildWeights();
+
+
+/** Deep-enough copy of the live state for the vault to serialize. */
+export function getSnapshot(): SandboxState {
+  const days = new Map<string, SandboxDay>();
+  for (const [date, day] of state.days) {
+    days.set(date, {
+      ...day,
+      events: day.events.map((e) => ({ ...e, metadata: { ...e.metadata } })),
+      meals: day.meals.map((m) => ({ ...m, items: m.items.map((i) => ({ ...i })) })),
+      energy: { ...day.energy },
+      workout: day.workout ? { ...day.workout } : null,
+    });
+  }
+  return {
+    ...state,
+    days,
+    weights: state.weights.map((w) => ({ ...w })),
+    goals: state.goals.map((g) => ({ ...g })),
+    collectors: state.collectors.map((c) => ({ ...c })),
+    mcpServers: state.mcpServers.map((m) => ({ ...m })),
+    skills: state.skills.map((s) => ({ ...s })),
+    notifications: state.notifications.map((n) => ({ ...n })),
+    approvals: state.approvals.map((a) => ({ ...a })),
+    audit: state.audit.map((a) => ({ ...a })),
+  };
+}
+
+/** Freshly-seeded state (used when the vault is empty or wiped). */
+export function emptySnapshot(): SandboxState {
+  sampleLoaded = false;
+  const fresh: SandboxState = {
+    profile: { ...PROFILE },
+    days: new Map(),
+    weights: buildWeights(),
+    goals: GOALS.map((g) => ({ ...g })),
+    privacy: { ...RULES.privacy! },
+    collectors: COLLECTORS.map((c) => ({ ...c })),
+    rules: RULES,
+    userMd: USER_MD,
+    memoryMd: MEMORY_MD,
+    model: { ...MODEL },
+    mcpServers: MCP_SERVERS.map((m) => ({ ...m })),
+    skills: SKILLS.map((s) => ({ ...s })),
+    notifications: [],
+    approvals: [],
+    audit: [],
+    nextId: 90_000,
+  };
+  return fresh;
+}
+
+/** Replace the live state from a vault snapshot (hydration / wipe reset). */
+export function applySnapshot(snap: SandboxState): void {
+  state.profile = { ...snap.profile };
+  state.days = snap.days;
+  state.weights = snap.weights;
+  state.goals = snap.goals;
+  state.privacy = { ...snap.privacy };
+  state.collectors = snap.collectors;
+  state.rules = snap.rules;
+  state.userMd = snap.userMd;
+  state.memoryMd = snap.memoryMd;
+  state.model = { ...snap.model };
+  state.mcpServers = snap.mcpServers;
+  state.skills = snap.skills;
+  state.notifications = snap.notifications;
+  state.approvals = snap.approvals;
+  state.audit = snap.audit;
+  state.nextId = snap.nextId;
+}
 
 function seedInbox(): void {
   const stamp = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
@@ -406,7 +505,7 @@ function seedInbox(): void {
   ];
 }
 
-seedInbox();
+export { recomputeDay };
 
 /* ------------------------------------------------------------------ day access */
 
@@ -426,13 +525,25 @@ function dayFor(dateISO: string): SandboxDay {
   const cached = state.days.get(dateISO);
   if (cached) return cached;
   const offset = diffDays(dateISO, TODAY);
-  const day = offset >= -13 && offset <= 0 ? buildDay(offset) : emptyDay(dateISO);
+  const day = sampleLoaded && offset >= -13 && offset <= 0 ? buildDay(offset) : emptyDay(dateISO);
   state.days.set(dateISO, day);
   return day;
 }
 
-function recomputeDay(day: SandboxDay): void {
-  const offset = diffDays(day.date, TODAY);
+/**
+ * One-click "Load 14-day sample data": fills the vault with the deterministic
+ * demo history (14 days of logs, weights, inbox) alongside the quick-log starter.
+ * The vault starts empty until this is called or the user logs their own entries.
+ */
+export function loadSampleData(): void {
+  sampleLoaded = true;
+  state.weights = buildWeights();
+  for (let offset = -13; offset <= 0; offset++) dayFor(addDays(TODAY, offset));
+  seedInbox();
+}
+
+function recomputeDay(day: SandboxDay, todayISO: string = TODAY): void {
+  const offset = diffDays(day.date, todayISO);
   const workoutNet = day.events
     .filter((e) => e.category === "workout")
     .reduce((s, e) => {
@@ -923,6 +1034,18 @@ function aiCommand(text: string): AiCommandResponse {
 
 /* ------------------------------------------------------------------ API surface */
 
+function publicModelConfig(cfg: AgentModelConfig): AgentModelConfig {
+  const key = (cfg.api_key || "").trim();
+  return {
+    provider: cfg.provider,
+    model_name: cfg.model_name,
+    base_url: cfg.base_url,
+    api_key: "",
+    has_api_key: Boolean(key),
+    api_key_masked: key ? (key.length <= 4 ? "••••" : `••••${key.slice(-4)}`) : "",
+  };
+}
+
 export const sandboxApi: ApiSurface = {
   async ping() {
     return { status: "ok", mode: "sandbox", version: "0.2.0", app_name: "My-Day" };
@@ -1284,7 +1407,7 @@ export const sandboxApi: ApiSurface = {
     return {
       user_md: state.userMd,
       memory_md: state.memoryMd,
-      model_config: { ...state.model, api_key: state.model.api_key ? "***" : "" },
+      model_config: publicModelConfig(state.model),
       rules: state.rules,
       mcp_servers: { servers: state.mcpServers },
       skills: state.skills,
@@ -1302,8 +1425,24 @@ export const sandboxApi: ApiSurface = {
   },
 
   async saveModelConfig(patch: Partial<AgentModelConfig>) {
-    state.model = { ...state.model, ...patch };
-    return { ...state.model, api_key: state.model.api_key ? "***" : "" };
+    const currentKey = (state.model.api_key || "").trim();
+    const incoming = patch.api_key;
+    const incomingTrimmed = (incoming || "").trim();
+    let nextKey = currentKey;
+    if (patch.clear_api_key) {
+      nextKey = "";
+    } else if (
+      incoming !== undefined &&
+      incomingTrimmed !== "" &&
+      incomingTrimmed !== "***" &&
+      !incomingTrimmed.startsWith("••••") &&
+      !incomingTrimmed.startsWith("****")
+    ) {
+      nextKey = incomingTrimmed;
+    }
+    const { clear_api_key: _clear, ...rest } = patch;
+    state.model = { ...state.model, ...rest, api_key: nextKey };
+    return publicModelConfig(state.model);
   },
 
   async saveRules(rules: RulesConfig) {

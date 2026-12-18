@@ -20,13 +20,13 @@ const nf = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 function confidenceTone(label: string) {
   return label === "Database Match"
     ? "bg-[#EEF4EF] text-[#4F7A5F] border-[#D9E6DC]"
-    : "bg-[#FBF3E3] text-[#B77A1E] border-[#F0E0C2]";
+    : "bg-[#FBF3E3] text-[#7A5A0E] border-[#F0E0C2]";
 }
 
 function MacroPill({ label, value }: { label: string; value: string }) {
   return (
     <span className="inline-flex items-baseline gap-1 rounded-md bg-[#0F172A]/4 px-1.5 py-0.5">
-      <span className="text-[9.5px] uppercase tracking-wide text-[#94A3B8]">{label}</span>
+      <span className="text-[9.5px] uppercase tracking-wide text-[#66706C]">{label}</span>
       <span className="mono text-[10.5px] font-semibold text-[#334155]">{value}</span>
     </span>
   );
@@ -95,7 +95,7 @@ function ItemRow({
             type="button"
             onClick={() => setSwapping((v) => !v)}
             aria-label="Swap food"
-            className="cursor-pointer rounded-md border border-[var(--hairline)] p-1 text-[#64748B] hover:bg-[#F8FAFC]"
+            className="cursor-pointer rounded-md border border-[var(--hairline)] p-1 text-[#55625F] hover:bg-[#F8FAFC]"
           >
             <Search className="h-3 w-3" />
           </button>
@@ -170,7 +170,7 @@ function MealCard({
           <div className="flex items-center gap-1.5">
             <span className="text-[12px] font-semibold capitalize text-[#0F172A]">{log.meal_type}</span>
             {log.is_verified && <BadgeCheck className="h-3 w-3 text-[#4F7A5F]" />}
-            <span className="mono text-[10px] text-[#94A3B8]">
+            <span className="mono text-[10px] text-[#66706C]">
               {new Date(log.timestamp).toLocaleTimeString("en-IN", {
                 hour: "2-digit",
                 minute: "2-digit",
@@ -178,11 +178,11 @@ function MealCard({
               })}
             </span>
           </div>
-          <p className="mt-0.5 truncate text-[11px] text-[#64748B]">{log.raw_text}</p>
+          <p className="mt-0.5 truncate text-[11px] text-[#55625F]">{log.raw_text}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="mono text-[13px] font-semibold text-[#B77A1E]">{Math.round(log.total_kcal)}</p>
-          <p className="text-[9.5px] text-[#94A3B8]">kcal</p>
+          <p className="mono text-[13px] font-semibold text-[#7A5A0E]">{Math.round(log.total_kcal)}</p>
+          <p className="text-[9.5px] text-[#66706C]">kcal</p>
         </div>
       </button>
 
@@ -191,7 +191,7 @@ function MealCard({
           {log.items.map((item, idx) => (
             <ItemRow key={`${log.id}-${idx}`} item={item} index={idx} logId={log.id} onChanged={onChanged} />
           ))}
-          <div className="flex flex-wrap items-center gap-1 pl-0.5 text-[10px] text-[#64748B]">
+          <div className="flex flex-wrap items-center gap-1 pl-0.5 text-[10px] text-[#55625F]">
             <span className="mono">P {log.protein_g.toFixed(1)}g</span>
             <span className="text-[#CBD5E1]">·</span>
             <span className="mono">C {log.carbs_g.toFixed(1)}g</span>
@@ -237,7 +237,7 @@ export function FuelApp({
   };
 
   const components: { label: string; value: number; color: string }[] = [
-    { label: "BMR", value: energy.bmr_kcal, color: "#94A3B8" },
+    { label: "BMR", value: energy.bmr_kcal, color: "#66706C" },
     { label: "NEAT", value: energy.neat_steps_kcal + energy.neat_baseline_kcal, color: "#4F7A5F" },
     { label: "Net MET", value: energy.eat_workout_kcal, color: "#C77B3A" },
     { label: "TEF", value: energy.tef_kcal, color: "#4F5BD5" },
@@ -256,7 +256,7 @@ export function FuelApp({
                 <span className="ui-label flex items-center gap-1.5">
                   <Flame className="h-3 w-3" /> Burn breakdown
                 </span>
-                <p className="mt-0.5 text-[11.5px] text-[#64748B]">
+                <p className="mt-0.5 text-[11.5px] text-[#55625F]">
                   {energy.is_calibrated
                     ? `Adaptive TDEE calibrated · ${energy.valid_calibration_days} valid days`
                     : `Approximate Burn ±${energy.uncertainty_pct}% · uncalibrated`}
@@ -264,7 +264,7 @@ export function FuelApp({
               </div>
               <span className="mono text-[15px] font-semibold text-[#0F172A]">
                 {nf.format(energy.blended_tdee_kcal)}
-                <span className="ml-1 text-[10px] font-medium text-[#94A3B8]">kcal</span>
+                <span className="ml-1 text-[10px] font-medium text-[#66706C]">kcal</span>
               </span>
             </div>
 
@@ -299,7 +299,7 @@ export function FuelApp({
             <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {components.map((c) => (
                 <div key={c.label} className="rounded-lg bg-[#FBFBFD] px-2 py-1.5">
-                  <span className="flex items-center gap-1 text-[9.5px] uppercase tracking-wide text-[#94A3B8]">
+                  <span className="flex items-center gap-1 text-[9.5px] uppercase tracking-wide text-[#66706C]">
                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: c.color }} />
                     {c.label}
                   </span>
@@ -316,7 +316,7 @@ export function FuelApp({
                 <span className="ui-label flex items-center gap-1.5">
                   <Scale className="h-3 w-3" /> Trend weight vs. Adaptive TDEE
                 </span>
-                <p className="mt-0.5 text-[11.5px] text-[#64748B]">
+                <p className="mt-0.5 text-[11.5px] text-[#55625F]">
                   EWMA α=0.15 · dashed line is the blended TDEE for the selected day
                 </p>
               </div>
@@ -349,7 +349,7 @@ export function FuelApp({
                   <CartesianGrid stroke="rgba(15,23,42,0.06)" vertical={false} />
                   <XAxis
                     dataKey="date"
-                    tick={{ fontSize: 9.5, fill: "#94A3B8" }}
+                    tick={{ fontSize: 9.5, fill: "#66706C" }}
                     tickLine={false}
                     axisLine={{ stroke: "rgba(15,23,42,0.08)" }}
                     interval="preserveStartEnd"
@@ -357,7 +357,7 @@ export function FuelApp({
                   />
                   <YAxis
                     domain={["dataMin - 0.4", "dataMax + 0.4"]}
-                    tick={{ fontSize: 9.5, fill: "#94A3B8" }}
+                    tick={{ fontSize: 9.5, fill: "#66706C" }}
                     tickLine={false}
                     axisLine={false}
                     width={40}
@@ -375,7 +375,7 @@ export function FuelApp({
                 </LineChart>
               </ResponsiveContainer>
             </div>
-            <p className="mt-1 text-[10px] text-[#94A3B8]">
+            <p className="mt-1 text-[10px] text-[#66706C]">
               Blended TDEE for this day stays at {nf.format(energy.blended_tdee_kcal)} kcal in the deterministic model;
               only calibrated days (≥14) move the blend.
             </p>
@@ -390,19 +390,19 @@ export function FuelApp({
                 <span className="ui-label flex items-center gap-1.5">
                   <Sparkles className="h-3 w-3 text-[#4F5BD5]" /> Meal timeline
                 </span>
-                <p className="mt-0.5 text-[11.5px] text-[#64748B]">
+                <p className="mt-0.5 text-[11.5px] text-[#55625F]">
                   Grounded IFCT 2017 / USDA matches · tap ± to re-portion
                 </p>
               </div>
               <div className="text-right">
-                <p className="mono text-[15px] font-semibold text-[#B77A1E]">{nf.format(hud.intake_kcal)}</p>
-                <p className="text-[9.5px] text-[#94A3B8]">kcal in</p>
+                <p className="mono text-[15px] font-semibold text-[#7A5A0E]">{nf.format(hud.intake_kcal)}</p>
+                <p className="text-[9.5px] text-[#66706C]">kcal in</p>
               </div>
             </div>
 
             <div className="mt-2.5 space-y-1.5">
               {meals.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-[var(--hairline-strong)] px-3 py-6 text-center text-[11.5px] text-[#94A3B8]">
+                <p className="rounded-lg border border-dashed border-[var(--hairline-strong)] px-3 py-6 text-center text-[11.5px] text-[#66706C]">
                   No meals logged yet. Use the quick-log bar above: “2 idli, sambar and 1 boiled egg”.
                 </p>
               ) : (
@@ -415,7 +415,7 @@ export function FuelApp({
                 <span className="ui-label">Protein</span>
                 <p className="mono text-[12.5px] font-semibold text-[#4F7A5F]">
                   {Math.round(hud.protein_g)}
-                  <span className="text-[9.5px] font-medium text-[#94A3B8]">/{Math.round(hud.target_protein_g)}g</span>
+                  <span className="text-[9.5px] font-medium text-[#66706C]">/{Math.round(hud.target_protein_g)}g</span>
                 </p>
               </div>
               <div>

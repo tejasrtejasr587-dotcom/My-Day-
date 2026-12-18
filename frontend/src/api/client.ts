@@ -26,10 +26,42 @@ import type {
 } from "../types/chronos";
 import { sandboxApi } from "../sandbox/api";
 
+const TOKEN_STORAGE_KEY = "myday_sync_token";
+const envToken = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_MYDAY_SYNC_TOKEN || ""
+).trim();
+
+export function getMyDayToken(): string {
+  if (envToken) return envToken;
+  try {
+    return (typeof localStorage !== "undefined" ? localStorage.getItem(TOKEN_STORAGE_KEY) : "")?.trim() || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setMyDayToken(token: string): void {
+  const trimmed = token.trim();
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (trimmed) localStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Storage unavailable (private mode); callers can still rebuild with VITE_MYDAY_SYNC_TOKEN.
+  }
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const { headers, ...rest } = init || {};
+  const token = getMyDayToken();
   const res = await fetch(url, {
-    headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
-    ...init,
+    ...rest,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { "X-MyDay-Token": token } : {}),
+      ...(headers || {}),
+    },
   });
   if (!res.ok) {
     const text = await res.text();

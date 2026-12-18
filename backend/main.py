@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import AsyncIterator
+from typing import Any, AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, Response
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from backend.agent.config_loader import ConfigLoader
 from backend.agent.gatekeeper import AutonomyGatekeeper
@@ -22,7 +25,76 @@ from backend.db.database import DatabaseManager
 from backend.db.repository import ChronosRepository
 from backend.engines.energy_engine import MetCompendium
 from backend.engines.nutrition_matcher import NutritionDatabase
+from backend.security import (
+    configured_sync_token,
+    is_lan_exposed,
+    redact_obj,
+    redact_secrets,
+    tokens_match,
+)
 from backend.telemetry.activitywatch_poller import ActivityWatchPoller
+
+
+class LanAuthMiddleware(BaseHTTPMiddleware):
+    """Protect API routes with X-MyDay-Token and fail closed when exposed on a LAN."""
+
+    async def dispatch(self, request: Request, call_next: Any) -> Response:
+        path = request.url.path
+        if request.method == "OPTIONS":
+            return await call_next(request)
+        if path == "/api/v1/health/ping" and request.method == "GET":
+            return await call_next(request)
+        if not path.startswith("/api/"):
+            return await call_next(request)
+        expected = configured_sync_token()
+        if expected:
+            if not tokens_match(request.headers.get("X-MyDay-Token"), expected):
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Invalid or missing X-MyDay-Token"},
+                )
+        elif is_lan_exposed(request):
+            return JSONResponse(
+                status_code=401,
+                content={
+                    "detail": "X-MyDay-Token is required when My-Day is exposed on a LAN interface"
+                },
+            )
+        return await call_next(request)
+
+
+class SecretRedactionMiddleware(BaseHTTPMiddleware):
+    """Redact configured secrets and common API-key patterns from every API response."""
+
+    async def dispatch(self, request: Request, call_next: Any) -> Response:
+        response = await call_next(request)
+        if request.method == "HEAD" or response.status_code in (204, 304):
+            return response
+        body = b"".join([chunk async for chunk in response.body_iterator])
+        content_type = response.headers.get("content-type", "")
+        if body and "application/json" in content_type:
+            try:
+                parsed = json.loads(body)
+                body = json.dumps(redact_obj(parsed), ensure_ascii=False).encode("utf-8")
+            except Exception:
+                text = body.decode("utf-8", errors="replace")
+                body = (redact_secrets(text) or "").encode("utf-8")
+        elif body:
+            text = body.decode("utf-8", errors="replace")
+            redacted = redact_secrets(text)
+            if redacted != text:
+                body = (redacted or "").encode("utf-8")
+        headers = {
+            key: value
+            for key, value in response.headers.items()
+            if key.lower() != "content-length"
+        }
+        return Response(
+            content=body,
+            status_code=response.status_code,
+            headers=headers,
+            media_type=response.media_type,
+        )
 
 
 async def _background_loops(app: FastAPI, stop_event: asyncio.Event) -> None:
@@ -111,6 +183,13 @@ def create_app(
         lifespan=lifespan,
     )
 
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        message = redact_secrets(str(exc)) or "Internal server error"
+        return JSONResponse(status_code=500, content={"detail": message})
+
+    app.add_middleware(SecretRedactionMiddleware)
+    app.add_middleware(LanAuthMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[

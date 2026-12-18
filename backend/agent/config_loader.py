@@ -13,6 +13,7 @@ import yaml
 from pydantic import BaseModel, Field
 
 from backend.config import settings
+from backend.security import forget_secret, is_masked_placeholder, register_secret
 
 
 class SkillDefinition(BaseModel):
@@ -157,18 +158,36 @@ class ConfigLoader:
             base_url=str(raw.get("base_url") or settings.llm_base_url or ""),
             api_key=str(raw.get("api_key") or settings.llm_api_key or ""),
         )
+        if cfg.api_key:
+            register_secret(cfg.api_key)
         if not include_secret:
-            return cfg.model_copy(update={"api_key": "***" if cfg.api_key else ""})
+            return cfg.model_copy(update={"api_key": ""})
         return cfg
 
     def save_model_config(self, patch: dict[str, Any]) -> AgentModelConfig:
         current = self.load_model_config(include_secret=True)
-        # Preserve stored key if masked placeholder passed
-        if patch.get("api_key") == "***":
-            patch = {k: v for k, v in patch.items() if k != "api_key"}
-        updated = current.model_copy(update={k: v for k, v in patch.items() if v is not None})
+        clear_requested = bool(patch.get("clear_api_key"))
+        raw_key = patch.get("api_key")
+        if clear_requested:
+            forget_secret(current.api_key)
+            stored_key = ""
+        elif raw_key is None or (isinstance(raw_key, str) and is_masked_placeholder(raw_key)):
+            # Empty string, omitted field, or masked placeholder preserves the stored key.
+            stored_key = current.api_key
+        else:
+            stored_key = str(raw_key).strip()
+            if current.api_key and current.api_key != stored_key:
+                forget_secret(current.api_key)
+            if stored_key:
+                register_secret(stored_key)
+        clean_patch = {
+            k: v
+            for k, v in patch.items()
+            if k not in ("api_key", "clear_api_key") and v is not None
+        }
+        updated = current.model_copy(update={**clean_patch, "api_key": stored_key})
         self.agent_settings_path.write_text(updated.model_dump_json(indent=2), encoding="utf-8")
-        return updated.model_copy(update={"api_key": "***" if updated.api_key else ""})
+        return updated.model_copy(update={"api_key": ""})
 
     # ---------- Skills (*.md) ----------
 
