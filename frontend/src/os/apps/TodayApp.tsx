@@ -26,17 +26,17 @@ function DaylightArc({ hud }: { hud: DashboardResponse["hud"] }) {
       <div className="flex items-start justify-between">
         <div>
           <span className="ui-label">Daylight</span>
-          <p className="mt-0.5 text-[12px] text-[#64748B]">
+          <p className="mt-0.5 text-[12px] text-[#55625F]">
             {hud.wake_time_local} → {hud.target_sleep_time_local}
           </p>
         </div>
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
             hud.is_past_bedtime
-              ? "bg-[#FBEDEB] text-[#C05B4D]"
+              ? "bg-[#FBEDEB] text-[#9A3A28]"
               : goodPace
-                ? "bg-[#EEF4EF] text-[#4F7A5F]"
-                : "bg-[#FBF3E3] text-[#B77A1E]"
+                ? "bg-[#EEF4EF] text-[#0A5446]"
+                : "bg-[#FBF3E3] text-[#7A5A0E]"
           }`}
         >
           {hud.is_past_bedtime ? `+${hud.bedtime_overrun_minutes}m over` : goodPace ? "On pace" : "Drifting"}
@@ -71,7 +71,7 @@ function DaylightArc({ hud }: { hud: DashboardResponse["hud"] }) {
             {hoursLabel(remainingMin)}
           </span>
           <span className="ui-label mt-0.5">left today</span>
-          <span className="mt-1 text-[11px] text-[#94A3B8]">
+          <span className="mt-1 text-[11px] text-[#66706C]">
             {Math.round(hud.daylight_progress_pct)}% of waking window
           </span>
         </div>
@@ -80,14 +80,14 @@ function DaylightArc({ hud }: { hud: DashboardResponse["hud"] }) {
       <div className="mt-1 grid grid-cols-2 gap-2 border-t border-[var(--hairline)] pt-2.5">
         <div>
           <span className="ui-label">Deep work</span>
-          <p className="mono text-[13px] font-semibold text-[#4F7A5F]">
+          <p className="mono text-[13px] font-semibold text-[#0A5446]">
             {(hud.deep_work_minutes / 60).toFixed(1)}
-            <span className="ml-0.5 text-[10px] font-medium text-[#94A3B8]">/{(hud.focus_target_minutes / 60).toFixed(0)}h</span>
+            <span className="ml-0.5 text-[10px] font-medium text-[#66706C]">/{(hud.focus_target_minutes / 60).toFixed(0)}h</span>
           </p>
         </div>
         <div className="text-right">
           <span className="ui-label">Distraction</span>
-          <p className="mono text-[13px] font-semibold text-[#C05B4D]">{Math.round(hud.distraction_minutes)}m</p>
+          <p className="mono text-[13px] font-semibold text-[#9A3A28]">{Math.round(hud.distraction_minutes)}m</p>
         </div>
       </div>
     </div>
@@ -126,10 +126,10 @@ function ScreenTimeSplit({ dash }: { dash: DashboardResponse }) {
       <div>
         <div className="flex items-center justify-between text-[11.5px]">
           <span className="flex items-center gap-1.5 font-medium text-[#334155]">
-            <Icon className="h-3.5 w-3.5 text-[#64748B]" />
+            <Icon className="h-3.5 w-3.5 text-[#55625F]" />
             {label}
           </span>
-          <span className="mono text-[11px] text-[#64748B]">
+          <span className="mono text-[11px] text-[#55625F]">
             {hoursLabel(deep + dist)}
           </span>
         </div>
@@ -146,9 +146,9 @@ function ScreenTimeSplit({ dash }: { dash: DashboardResponse }) {
       <div className="flex items-start justify-between">
         <div>
           <span className="ui-label">Screen-time split</span>
-          <p className="mt-0.5 text-[12px] text-[#64748B]">Laptop vs. phone · merged wall clock</p>
+          <p className="mt-0.5 text-[12px] text-[#55625F]">Laptop vs. phone · merged wall clock</p>
         </div>
-        <span className="mono text-[11px] font-semibold text-[#4F7A5F]">{Math.round(deepShare)}% focus</span>
+        <span className="mono text-[11px] font-semibold text-[#0A5446]">{Math.round(deepShare)}% focus</span>
       </div>
 
       <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-[#0F172A]/6">
@@ -161,7 +161,7 @@ function ScreenTimeSplit({ dash }: { dash: DashboardResponse }) {
           style={{ width: `${((laptop.dist + phone.dist) / grand) * 100}%`, transition: "width 600ms ease" }}
         />
       </div>
-      <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-[#94A3B8]">
+      <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-[#66706C]">
         <span className="flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-[#4F7A5F]" /> Deep work {hoursLabel(laptop.deep + phone.deep)}
         </span>
@@ -175,7 +175,7 @@ function ScreenTimeSplit({ dash }: { dash: DashboardResponse }) {
         <Row icon={Smartphone} label="Phone (Android sync)" deep={phone.deep} dist={phone.dist} />
       </div>
 
-      <p className="mt-auto pt-3 text-[11px] leading-relaxed text-[#94A3B8]">
+      <p className="mt-auto pt-3 text-[11px] leading-relaxed text-[#66706C]">
         Distraction takes precedence when both devices overlap, so focus + distraction never exceed elapsed time.
       </p>
     </div>
@@ -199,7 +199,7 @@ function BioEnergyCard({ dash }: { dash: DashboardResponse }) {
       <div className="flex items-start justify-between">
         <div>
           <span className="ui-label">Bio-energy</span>
-          <p className="mt-0.5 text-[12px] text-[#64748B]">Intake vs. approximate burn</p>
+          <p className="mt-0.5 text-[12px] text-[#55625F]">Intake vs. approximate burn</p>
         </div>
         <span className="flex items-center gap-1 text-[10px] font-medium text-[#4F5BD5]">
           <Sparkles className="h-3 w-3" />
@@ -226,7 +226,7 @@ function BioEnergyCard({ dash }: { dash: DashboardResponse }) {
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span className="mono text-[19px] font-semibold text-[#0F172A]">{nf.format(hud.intake_kcal)}</span>
-            <span className="text-[9.5px] uppercase tracking-wide text-[#94A3B8]">kcal in</span>
+            <span className="text-[9.5px] uppercase tracking-wide text-[#66706C]">kcal in</span>
           </div>
         </div>
 
@@ -237,12 +237,12 @@ function BioEnergyCard({ dash }: { dash: DashboardResponse }) {
           </div>
           <div>
             <span className="ui-label">Net</span>
-            <p className={`mono text-[14px] font-semibold ${balance <= 0 ? "text-[#4F7A5F]" : "text-[#B77A1E]"}`}>
+            <p className={`mono text-[14px] font-semibold ${balance <= 0 ? "text-[#0A5446]" : "text-[#7A5A0E]"}`}>
               {balance <= 0 ? "−" : "+"}
               {nf.format(Math.abs(balance))}
             </p>
           </div>
-          <p className="text-[10.5px] leading-tight text-[#94A3B8]">
+          <p className="text-[10.5px] leading-tight text-[#66706C]">
             {energy.is_calibrated
               ? `${energy.valid_calibration_days} valid days · ±${energy.uncertainty_pct}%`
               : "Needs 14 days to calibrate"}
@@ -253,9 +253,9 @@ function BioEnergyCard({ dash }: { dash: DashboardResponse }) {
       <div className="mt-auto border-t border-[var(--hairline)] pt-2.5">
         <div className="flex items-center justify-between text-[11px]">
           <span className="flex items-center gap-1 font-medium text-[#334155]">
-            <Utensils className="h-3 w-3 text-[#B77A1E]" /> Protein
+            <Utensils className="h-3 w-3 text-[#7A5A0E]" /> Protein
           </span>
-          <span className="mono text-[11px] text-[#64748B]">
+          <span className="mono text-[11px] text-[#55625F]">
             {Math.round(hud.protein_g)} / {Math.round(hud.target_protein_g)} g
           </span>
         </div>
@@ -294,7 +294,7 @@ export function TodayApp({
       <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
         <div className="os-card px-3.5 py-2.5">
           <span className="ui-label">Focus ratio</span>
-          <p className="mono text-[17px] font-semibold text-[#4F7A5F]">{Math.round(hud.deep_work_ratio_pct)}%</p>
+          <p className="mono text-[17px] font-semibold text-[#0A5446]">{Math.round(hud.deep_work_ratio_pct)}%</p>
         </div>
         <div className="os-card px-3.5 py-2.5">
           <span className="ui-label">Adherence</span>
@@ -302,10 +302,10 @@ export function TodayApp({
         </div>
         <div className="os-card px-3.5 py-2.5">
           <span className="ui-label">Workout load</span>
-          <p className="mono flex items-center gap-1 text-[17px] font-semibold text-[#C05B4D]">
+          <p className="mono flex items-center gap-1 text-[17px] font-semibold text-[#9A3A28]">
             <Flame className="h-3.5 w-3.5" />
             {nf.format(dash.energy.eat_workout_kcal)}
-            <span className="text-[10px] font-medium text-[#94A3B8]">net kcal</span>
+            <span className="text-[10px] font-medium text-[#66706C]">net kcal</span>
           </p>
         </div>
         <div className="os-card px-3.5 py-2.5">
@@ -338,18 +338,18 @@ export function TodayApp({
                   }}
                 />
               </div>
-              <div className="mt-1.5 flex justify-between text-[11px] text-[#64748B]">
+              <div className="mt-1.5 flex justify-between text-[11px] text-[#55625F]">
                 <span className="mono">{goal.current_value.toFixed(1)}</span>
                 <span className="mono">{goal.target_value.toFixed(1)}</span>
               </div>
-              <p className="mt-auto pt-2 text-[11px] leading-relaxed text-[#94A3B8]">
+              <p className="mt-auto pt-2 text-[11px] leading-relaxed text-[#66706C]">
                 Required velocity {goal.required_velocity > 0 ? "+" : ""}
                 {goal.required_velocity}/wk · currently {goal.current_velocity > 0 ? "+" : ""}
                 {goal.current_velocity}/wk · due {goal.deadline_date}
               </p>
             </>
           ) : (
-            <p className="mt-2 text-[12px] text-[#94A3B8]">No goal tracked yet. Add one from the local API.</p>
+            <p className="mt-2 text-[12px] text-[#66706C]">No goal tracked yet. Add one from the local API.</p>
           )}
         </div>
       </div>

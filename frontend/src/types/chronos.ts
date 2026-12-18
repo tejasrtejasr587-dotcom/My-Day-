@@ -337,6 +337,9 @@ export interface AgentModelConfig {
   model_name: string;
   base_url: string;
   api_key: string;
+  has_api_key?: boolean;
+  api_key_masked?: string;
+  clear_api_key?: boolean;
 }
 
 export interface McpServerConfig {

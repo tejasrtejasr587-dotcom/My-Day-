@@ -3,10 +3,14 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 import { api, setApiMode, type ApiMode } from "./api/client";
 import { CommandSpotlight } from "./ai/CommandSpotlight";
 import { ProfileSettingsModal } from "./components/ProfileSettingsModal";
+import { VaultPanel } from "./components/VaultPanel";
 import { OSDock, OS_APPS, type OSAppId } from "./os/OSDock";
 import { TopBar } from "./os/TopBar";
 import { TimelineApp } from "./os/apps/TimelineApp";
 import { TodayApp } from "./os/apps/TodayApp";
+import { applySnapshot } from "./sandbox/api";
+import { hydrateSnapshot } from "./storage/vaultDb";
+import { idbAvailable } from "./storage/idb";
 
 /** Recharts / studio views load on first visit so the Today shell stays small. */
 const FuelApp = lazy(() => import("./os/apps/FuelApp").then((m) => ({ default: m.FuelApp })));
@@ -43,8 +47,7 @@ function AppFallback() {
 }
 
 export function App() {
-  const { mode: detectedMode, checking } = useMode();
-  const [modeOverride, setModeOverride] = useState<ApiMode | null>(null);
+  const { mode: detectedMode, checking } = useMode();  const [modeOverride, setModeOverride] = useState<ApiMode | null>(null);
   const mode: ApiMode = modeOverride ?? detectedMode;
 
   const { period, periodLabel, themeMode, setThemeMode } = useCircadianTheme();
@@ -62,6 +65,46 @@ export function App() {
   const [focusCategory, setFocusCategory] = useState<CategoryType | null>(null);
   const [futureSeed, setFutureSeed] = useState<SimulatorRequest | null>(null);
   const [zen, setZen] = useState<{ open: boolean; minutes: number }>({ open: false, minutes: 45 });
+  const [vaultReady, setVaultReady] = useState(false);
+  const [storageFallback, setStorageFallback] = useState(false);
+
+  /** Hydrate the in-memory OS state from the browser vault before the first load. */
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const available = await idbAvailable();
+        if (cancelled) return;
+        if (!available) {
+          setStorageFallback(true);
+          setVaultReady(true);
+          return;
+        }
+        const snap = await hydrateSnapshot();
+        if (!cancelled && snap) applySnapshot(snap);
+      } catch {
+        if (!cancelled) setStorageFallback(true);
+      } finally {
+        if (!cancelled) setVaultReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** Persist the state after every dashboard refresh (the app's single write path). */
+  useEffect(() => {
+    if (!vaultReady || storageFallback || !dash) return;
+    void (async () => {
+      try {
+        const { persistSnapshot } = await import("./storage/vaultDb");
+        await persistSnapshot();
+      } catch {
+        /* storage hiccup — the in-memory state is still authoritative */
+      }
+    })();
+  }, [dash, vaultReady, storageFallback]);
 
   /** Stale-while-revalidate: never unmount the previous dashboard while refetching. */
   const load = useCallback(async () => {
@@ -85,9 +128,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (checking) return;
+    if (checking || !vaultReady) return;
     void load();
-  }, [checking, load]);
+  }, [checking, vaultReady, load]);
 
   useEffect(() => {
     const id = window.setInterval(() => void load(), 120_000);
@@ -110,6 +153,13 @@ export function App() {
     () => (inbox?.approvals ?? []).filter((a) => a.status === "pending"),
     [inbox]
   );
+
+  /** Fill the empty vault with the deterministic 14-day sample, then refresh. */
+  const loadSample = useCallback(async () => {
+    const { loadSampleData } = await import("./sandbox/api");
+    loadSampleData();
+    await load();
+  }, [load]);
 
   const paused = useMemo(() => {
     const until = collectors?.privacy.privacy_pause_until;
@@ -207,9 +257,23 @@ export function App() {
       )}
 
       <main className="mx-auto max-w-[1560px] px-3 pb-[104px] pt-3.5 sm:px-5">
+        {storageFallback && (
+          <div
+            role="status"
+            className="mb-3 rounded-[16px] border border-[#E5C363] bg-[#FFF7E6] px-3 py-2"
+          >
+            <span className="flex items-center gap-1.5 text-[11.5px] text-[#5C4400]">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              This browser is blocking local database storage, so My-Day is running on
+              in-memory storage — records last until you close the tab. Nothing crashed
+              and nothing was sent anywhere.
+            </span>
+          </div>
+        )}
+
         {error && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#F3D6D1] bg-[#FBEDEB] px-3 py-2">
-            <span className="flex items-center gap-1.5 text-[11.5px] text-[#C05B4D]">
+            <span className="flex items-center gap-1.5 text-[11.5px] text-[#9A3A28]">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               {mode === "live"
                 ? "Local backend unreachable — start uvicorn on port 8000, or explore the sandbox."
@@ -228,11 +292,34 @@ export function App() {
               <button
                 type="button"
                 onClick={() => void load()}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#F3D6D1] px-2.5 py-1 text-[11px] font-medium text-[#C05B4D]"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#F3D6D1] px-2.5 py-1 text-[11px] font-medium text-[#9A3A28]"
               >
                 <RefreshCw className="h-3 w-3" /> Retry
               </button>
             </div>
+          </div>
+        )}
+
+        {dash && mode === "sandbox" && dash.timeline_events.length === 0 && (
+          <div className="os-card mb-3.5 p-6 text-center">
+            <p className="text-[14px] font-semibold text-[#0F172A]">Your vault is empty — by design</p>
+            <p className="mx-auto mt-1 max-w-[52ch] text-[12px] leading-relaxed text-[#475569]">
+              Every entry you make is stored only in this browser. Start with a 5-second
+              quick-log, or fill the OS with 14 days of sample data to see briefs, energy
+              and trajectory working.
+            </p>
+            <p className="mt-2 text-[12px] text-[#55625F]">
+              Try the quick-log with: <span className="font-medium text-[#0F172A]">&ldquo;coffee 8:10&rdquo;</span>,{" "}
+              <span className="font-medium text-[#0F172A]">&ldquo;deep work 90m&rdquo;</span> or{" "}
+              <span className="font-medium text-[#0F172A]">&ldquo;walked 20 min&rdquo;</span>
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadSample()}
+              className="mt-3 cursor-pointer rounded-lg bg-[#0F172A] px-3.5 py-1.5 text-[11.5px] font-semibold text-white"
+            >
+              Load 14-day sample data
+            </button>
           </div>
         )}
 
@@ -263,7 +350,7 @@ export function App() {
         ) : (
           <div className="os-card p-8 text-center">
             <p className="text-[13px] font-semibold text-[#0F172A]">No day data yet</p>
-            <p className="mt-1 text-[11.5px] text-[#64748B]">
+            <p className="mt-1 text-[12px] text-[#55625F]">
               Log a meal or sync telemetry to populate the OS, or continue in the sandbox showcase.
             </p>
             <button
@@ -303,7 +390,11 @@ export function App() {
           profile={dash.profile}
           onClose={() => setSettingsOpen(false)}
           onSaved={load}
-        />
+        >
+          <div className="mt-4 border-t border-[#E7E9EE] pt-4">
+            <VaultPanel onLoadSample={() => void loadSample()} />
+          </div>
+        </ProfileSettingsModal>
       )}
     </div>
   );

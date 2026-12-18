@@ -23,7 +23,7 @@ const ROWS: { id: CategoryType; label: string; color: string; icon: typeof Lapto
   { id: "meal", label: "Meals", color: "#B77A1E", icon: Utensils },
   { id: "workout", label: "Workout", color: "#C77B3A", icon: Dumbbell },
   { id: "sleep", label: "Sleep", color: "#6B7280", icon: BedDouble },
-  { id: "routine", label: "Routine", color: "#94A3B8", icon: Tag },
+  { id: "routine", label: "Routine", color: "#66706C", icon: Tag },
 ];
 
 function minutesOfDay(iso: string, tz: string): number {
@@ -102,7 +102,7 @@ export function TimelineApp({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-[14px] font-semibold tracking-tight text-[#0F172A]">24-hour life stream</h2>
-            <p className="text-[11.5px] text-[#64748B]">
+            <p className="text-[11.5px] text-[#55625F]">
               Laptop windows, phone apps, meals, workouts, college blocks and sleep on one wall clock
             </p>
           </div>
@@ -127,7 +127,7 @@ export function TimelineApp({
               >
                 <Minus className="h-3 w-3" />
               </button>
-              <span className="mono w-8 text-center text-[10.5px] text-[#64748B]">{zoom}×</span>
+              <span className="mono w-8 text-center text-[10.5px] text-[#55625F]">{zoom}×</span>
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.min(4, z + 1))}
@@ -154,7 +154,7 @@ export function TimelineApp({
               {Array.from({ length: 9 }, (_, i) => i * 3).map((h) => (
                 <span
                   key={h}
-                  className="mono absolute top-0 -translate-x-1/2 text-[9.5px] text-[#94A3B8]"
+                  className="mono absolute top-0 -translate-x-1/2 text-[9.5px] text-[#66706C]"
                   style={{ left: `${(h / 24) * 100}%` }}
                 >
                   {String(h).padStart(2, "0")}
@@ -208,7 +208,7 @@ export function TimelineApp({
           </div>
         </div>
 
-        <p className="mt-2.5 text-[10.5px] text-[#94A3B8]">
+        <p className="mt-2.5 text-[10.5px] text-[#66706C]">
           Zoom with ± to see sub-hour detail. Click any block to inspect, re-tag or remove it.
         </p>
       </div>
@@ -222,13 +222,13 @@ export function TimelineApp({
                 <span className="rounded-md bg-[#0F172A]/5 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#475569]">
                   {selected.category.replace("_", " ")}
                 </span>
-                <span className="mono text-[11px] text-[#64748B]">
+                <span className="mono text-[11px] text-[#55625F]">
                   {clock(selected.start_time, tz)}–{clock(selected.end_time, tz)} ·{" "}
                   {Math.round(selected.duration_sec / 60)}m
                 </span>
               </div>
               <p className="mt-1 truncate text-[13px] font-semibold text-[#0F172A]">{selected.label}</p>
-              <p className="text-[11px] text-[#94A3B8]">
+              <p className="text-[11px] text-[#66706C]">
                 source: {selected.source.replace("_", " ")}
                 {typeof selected.metadata.met === "number" ? ` · MET ${selected.metadata.met}` : ""}
                 {typeof selected.metadata.net_kcal === "number"
@@ -243,7 +243,7 @@ export function TimelineApp({
               <button
                 type="button"
                 onClick={() => handleDelete(selected.id)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#F3D6D1] bg-[#FBEDEB] px-2 py-1 text-[11px] font-medium text-[#C05B4D]"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#F3D6D1] bg-[#FBEDEB] px-2 py-1 text-[11px] font-medium text-[#9A3A28]"
               >
                 <Trash2 className="h-3 w-3" /> Remove
               </button>
@@ -251,7 +251,7 @@ export function TimelineApp({
                 type="button"
                 onClick={() => setSelected(null)}
                 aria-label="Close inspector"
-                className="cursor-pointer rounded-lg border border-[var(--hairline)] p-1 text-[#64748B]"
+                className="cursor-pointer rounded-lg border border-[var(--hairline)] p-1 text-[#55625F]"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -268,7 +268,7 @@ export function TimelineApp({
                 onClick={() => handleRetag(selected, r.id)}
                 className={`cursor-pointer rounded-full border px-2 py-0.5 text-[10.5px] font-medium transition ${
                   r.id === selected.category
-                    ? "cursor-default border-transparent bg-[#0F172A]/6 text-[#94A3B8]"
+                    ? "cursor-default border-transparent bg-[#0F172A]/6 text-[#66706C]"
                     : "border-[var(--hairline-strong)] text-[#475569] hover:bg-white"
                 }`}
               >

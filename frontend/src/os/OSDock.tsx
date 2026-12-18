@@ -51,7 +51,7 @@ export function OSDock({ active, onSelect, badge }: Props) {
             >
               <Icon
                 className="h-[19px] w-[19px] transition-colors"
-                style={{ color: isActive ? app.accent : "#64748B" }}
+                style={{ color: isActive ? app.accent : "#55625F" }}
                 strokeWidth={1.9}
               />
 

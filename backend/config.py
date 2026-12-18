@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     screenpipe_url: str = "http://localhost:3030"
     agent_eval_interval_seconds: int = 300
     myday_sync_token: str = ""
+    myday_bind_host: str = "127.0.0.1"
 
     llm_provider: str = "openai"  # openai | gemini | anthropic | ollama | custom | test
     llm_api_key: str = ""

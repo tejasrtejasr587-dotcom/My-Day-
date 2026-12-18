@@ -3,6 +3,39 @@ import { Check, Mic, MicOff, Plus, Sparkles, Trash2, Zap } from "lucide-react";
 import { api } from "../api/client";
 import type { NutritionLog, QuickLogResponse } from "../types/chronos";
 
+interface SpeechRecognitionAlternativeLike {
+  transcript?: string;
+}
+
+interface SpeechRecognitionResultLike {
+  readonly [index: number]: SpeechRecognitionAlternativeLike | undefined;
+}
+
+interface SpeechRecognitionResultListLike {
+  readonly [index: number]: SpeechRecognitionResultLike | undefined;
+}
+
+interface SpeechRecognitionEventLike {
+  results?: SpeechRecognitionResultListLike;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start(): void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+interface SpeechWindow extends Window {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+}
+
 interface Props {
   onLogged: () => Promise<void>;
 }
@@ -23,22 +56,19 @@ export function QuickLogBar({ onLogged }: Props) {
 
   const SpeechRec =
     typeof window !== "undefined"
-      ? (window as unknown as Record<string, unknown>).SpeechRecognition ||
-        (window as unknown as Record<string, unknown>).webkitSpeechRecognition
-      : null;
+      ? (window as SpeechWindow).SpeechRecognition || (window as SpeechWindow).webkitSpeechRecognition
+      : undefined;
 
   const handleVoice = () => {
     if (!SpeechRec || listening) return;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const recognition = new (SpeechRec as any)();
+      const recognition = new SpeechRec();
       recognition.lang = "en-IN";
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
       setListening(true);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      recognition.onresult = (event: any) => {
-        const transcript = event?.results?.[0]?.[0]?.transcript || "";
+      recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || "";
         setText((prev) => (prev ? `${prev}, ${transcript}` : transcript));
       };
       recognition.onend = () => setListening(false);
@@ -152,7 +182,7 @@ export function QuickLogBar({ onLogged }: Props) {
 
       {/* 1-click quick example chips */}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-medium text-[#86868B] mr-1">Try:</span>
+        <span className="text-[12px] font-medium text-[#55625F] mr-1">Try:</span>
         {EXAMPLE_PROMPTS.map((sample) => (
           <button
             key={sample}

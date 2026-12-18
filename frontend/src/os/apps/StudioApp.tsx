@@ -40,7 +40,7 @@ export function StudioApp({
           })}
         </div>
 
-        <p className="text-[10.5px] text-[#94A3B8]">
+        <p className="text-[10.5px] text-[#66706C]">
           100% user-owned · USER.md / MEMORY.md / RULES.yaml / SKILL.md stay in{" "}
           <code className="mono text-[10px] text-[#475569]">./config/</code>
         </p>

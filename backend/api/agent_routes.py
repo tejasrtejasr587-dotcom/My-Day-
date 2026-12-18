@@ -14,6 +14,7 @@ from backend.agent.runtime import AgentRuntime
 from backend.agent.scheduler import AgentScheduler
 from backend.collectors.registry import CollectorRegistry
 from backend.engines.time_utils import get_zone
+from backend.security import public_model_config, redact_obj, redact_secrets
 
 agent_router = APIRouter(prefix="/api/v1")
 
@@ -59,6 +60,7 @@ class ModelConfigUpdateRequest(BaseModel):
     model_name: str | None = None
     base_url: str | None = None
     api_key: str | None = None
+    clear_api_key: bool | None = None
 
 
 class RulesUpdateRequest(BaseModel):
@@ -176,12 +178,14 @@ def get_agent_inbox(request: Request) -> dict[str, Any]:
             ).fetchall()
         ]
 
-    return {
-        "notifications": notifs,
-        "approvals": approvals,
-        "audit_log": audit,
-        "budget": {"runs_today": runs_today, "max_daily_agent_runs": max_runs},
-    }
+    return redact_obj(
+        {
+            "notifications": notifs,
+            "approvals": approvals,
+            "audit_log": audit,
+            "budget": {"runs_today": runs_today, "max_daily_agent_runs": max_runs},
+        }
+    )
 
 
 @agent_router.post("/agent/notifications/{notif_id}/read")
@@ -228,7 +232,7 @@ async def run_skill_manually(
             autonomy_override=req_body.autonomy_override,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=redact_secrets(str(exc)) or str(exc))
 
 
 @agent_router.post("/agent/evaluate")
@@ -244,7 +248,7 @@ def get_studio_brain(request: Request) -> dict[str, Any]:
     return {
         "user_md": loader.read_user_md(),
         "memory_md": loader.read_memory_md(),
-        "model_config": loader.load_model_config(include_secret=False).model_dump(),
+        "model_config": public_model_config(loader.load_model_config(include_secret=True)),
         "rules": loader.load_rules(),
         "mcp_servers": loader.load_mcp_servers(),
         "skills": [s.model_dump() for s in loader.list_skills()],
@@ -263,8 +267,9 @@ def save_memory_md(request: Request, body: MarkdownUpdateRequest) -> dict[str, A
 
 @agent_router.put("/studio/model")
 def save_model_config(request: Request, body: ModelConfigUpdateRequest) -> dict[str, Any]:
-    updated = _cfg(request).save_model_config(body.model_dump(exclude_unset=True))
-    return updated.model_dump()
+    loader = _cfg(request)
+    loader.save_model_config(body.model_dump(exclude_unset=True))
+    return public_model_config(loader.load_model_config(include_secret=True))
 
 
 @agent_router.put("/studio/rules")

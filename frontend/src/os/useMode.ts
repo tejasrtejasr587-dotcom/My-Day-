@@ -1,15 +1,34 @@
+/// <reference types="vite/client" />
 import { useCallback, useEffect, useRef, useState } from "react";
 import { setApiMode, type ApiMode } from "../api/client";
 
 const PROBE_TIMEOUT_MS = 1100;
 
+const BRIDGE_BASES = ["http://127.0.0.1:8000", "http://localhost:8000"];
+
 /**
- * Decides whether the OS runs against the real local FastAPI + SQLite (`live`) or the
- * deterministic in-memory showcase (`sandbox`). Re-probes on window focus so starting
- * uvicorn while the tab is open flips the OS back to live without a reload.
+ * Decides which data surface the OS runs on.
+ *
+ * - Served from the local dev server (same-origin `/api` proxied by Vite): probe the
+ *   backend and flip between `live` and `sandbox` automatically.
+ * - Served from the static website (no same-origin API): never probe same-origin —
+ *   it would 404 on every load. Start in `sandbox` (browser vault) and let the user
+ *   opt into the Local Desktop Bridge, probed directly at 127.0.0.1:8000.
  */
 export function useMode() {
-  const [mode, setMode] = useState<ApiMode>("live");
+  // Same-origin probing is a dev-server convenience only (Vite proxies /api to the
+  // local backend). The preview server and the deployed static site have no same-origin
+  // API — probing there would 404/500 on every load, so they start in sandbox and let
+  // the user opt into the Local Desktop Bridge at 127.0.0.1:8000.
+  const isStaticSite =
+    typeof window !== "undefined" &&
+    (!import.meta.env.DEV ||
+      window.location.protocol === "https:" ||
+      (!window.location.hostname.startsWith("127.") &&
+        !window.location.hostname.startsWith("localhost")));
+
+  const [mode, setMode] = useState<ApiMode>(isStaticSite ? "sandbox" : "live");
+  const [bridgeOn, setBridgeOn] = useState(false);
   const [checking, setChecking] = useState(true);
   const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
   const inFlight = useRef(false);
@@ -20,7 +39,13 @@ export function useMode() {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
     try {
-      const res = await fetch("/api/v1/health/ping", {
+      if (isStaticSite && !bridgeOn) {
+        setApiMode("sandbox");
+        setMode("sandbox");
+        return;
+      }
+      const base = isStaticSite ? BRIDGE_BASES[0] : "";
+      const res = await fetch(`${base}/api/v1/health/ping`, {
         signal: controller.signal,
         headers: { Accept: "application/json" },
         cache: "no-store",
@@ -39,7 +64,19 @@ export function useMode() {
       setChecking(false);
       setLastCheckedAt(Date.now());
     }
-  }, []);
+  }, [bridgeOn, isStaticSite]);
+
+  /** Manual Local Desktop Bridge toggle (static site only). */
+  const enableBridge = useCallback(
+    (on: boolean) => {
+      setBridgeOn(on);
+      if (!on) {
+        setApiMode("sandbox");
+        setMode("sandbox");
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     void probe();
@@ -48,5 +85,5 @@ export function useMode() {
     return () => window.removeEventListener("focus", onFocus);
   }, [probe]);
 
-  return { mode, checking, lastCheckedAt, recheck: probe };
+  return { mode, checking, lastCheckedAt, recheck: probe, bridgeOn, enableBridge, isStaticSite };
 }
